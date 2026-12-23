@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fwntfkwdtftthnzqzonq.supabase.co" crossorigin>
 <link rel="stylesheet" href="css/style.css?v=20261223f">
 <link rel="stylesheet" href="css/todo.css?v=20261223f">
+<link rel="stylesheet" href="css/archive.css?v=20261223f">
 </head>
 <body>
 <div class="planner-shell">
@@ -19,6 +20,8 @@
     <nav class="tabs" aria-label="플래너 메뉴">
       <button type="button" class="tab-btn active" data-tab="work"><span class="tab-icon" aria-hidden="true">▦</span>업무 일정</button>
       <button type="button" class="tab-btn" data-tab="todo"><span class="tab-icon" aria-hidden="true">☑</span>투두 리스트</button>
+      <button type="button" class="tab-btn" data-tab="brands"><span class="tab-icon" aria-hidden="true">◎</span><span class="tab-long">타브랜드 리스트</span><span class="tab-short">브랜드</span></button>
+      <button type="button" class="tab-btn" data-tab="meetings"><span class="tab-icon" aria-hidden="true">✎</span>회의록</button>
       <button type="button" class="tab-btn" data-tab="memo"><span class="tab-icon" aria-hidden="true">✧</span>메모</button>
     </nav>
     <nav class="site-nav" aria-label="관련 사이트">
@@ -157,6 +160,46 @@
   </div>
 
   <!-- ===== MEMO TAB ===== -->
+  <!-- ===== 타브랜드 리스트 TAB (js/brands.js) ===== -->
+  <div class="tab-panel" id="tab-brands">
+    <div class="arc-toolbar">
+      <div class="arc-heading"><h2>타브랜드 리스트</h2><span class="arc-count" id="brand-count">0개</span><span class="arc-save" id="brand-save" aria-live="polite"></span></div>
+      <div class="arc-toolbar-right">
+        <button type="button" class="arc-text-btn" id="brand-cats-manage">카테고리 관리</button>
+        <button type="button" class="primary-btn" id="brand-add">+ 브랜드 추가</button>
+      </div>
+    </div>
+    <div class="arc-filters">
+      <input type="search" class="arc-search" id="brand-search" placeholder="브랜드명 · 계정 검색" aria-label="브랜드명 또는 계정 검색">
+      <div class="arc-chips" id="brand-cats" role="group" aria-label="카테고리"></div>
+      <button type="button" class="arc-chip fav" id="brand-fav-only" title="즐겨찾기한 브랜드만 보기" aria-pressed="false">★ 즐겨찾기</button>
+      <select class="arc-select" id="brand-sort" aria-label="정렬"><option value="recent">최근 추가순</option><option value="name">이름순</option></select>
+    </div>
+    <div class="brand-list" id="brand-list"><div class="arc-empty">불러오는 중…</div></div>
+  </div>
+
+  <!-- ===== 회의록 TAB (js/meetings.js) ===== -->
+  <div class="tab-panel" id="tab-meetings">
+    <div class="arc-toolbar">
+      <div class="arc-heading"><h2>회의록</h2><span class="arc-count" id="meeting-count">0개</span></div>
+      <div class="arc-toolbar-right">
+        <button type="button" class="arc-text-btn" id="meeting-types-manage">유형 관리</button>
+        <button type="button" class="primary-btn" id="meeting-add">+ 새 회의록</button>
+      </div>
+    </div>
+    <div class="meeting-layout">
+      <aside class="meeting-side">
+        <div class="arc-filters meeting-filters">
+          <input type="search" class="arc-search" id="meeting-search" placeholder="제목 · 내용 검색" aria-label="회의록 제목 또는 내용 검색">
+          <select class="arc-select" id="meeting-type-filter" aria-label="회의 유형"></select>
+          <button type="button" class="arc-text-btn" id="meeting-sort">최신순</button>
+        </div>
+        <div class="meeting-list" id="meeting-list"><div class="arc-empty">불러오는 중…</div></div>
+      </aside>
+      <div class="meeting-editor" id="meeting-editor"></div>
+    </div>
+  </div>
+
   <div class="tab-panel" id="tab-memo">
     <div class="memo-toolbar">
       <div class="memo-heading"><h2 id="memo-heading">메모 보드</h2><span class="memo-count" id="memo-count">0개</span></div>
@@ -382,6 +425,63 @@
   </div>
 </div>
 
+<!-- ===== 타브랜드 추가/수정 ===== -->
+<div class="modal-overlay" id="brand-modal">
+  <div class="modal-box arc-modal">
+    <div class="modal-head">
+      <h2 id="brand-modal-title">브랜드 추가</h2>
+      <button type="button" class="modal-close" data-close="brand-modal">✕</button>
+    </div>
+    <form id="brand-form" autocomplete="off" novalidate>
+      <div class="modal-row">
+        <div class="modal-field"><label for="brand-name">브랜드명</label><input type="text" id="brand-name" placeholder="예: FOLNUA"></div>
+        <div class="modal-field"><label for="brand-cat">카테고리</label><select id="brand-cat"></select></div>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field"><label for="brand-handle">인스타그램 계정명</label><input type="text" id="brand-handle" placeholder="@계정명 또는 프로필 주소"></div>
+        <div class="modal-field"><label for="brand-url">인스타그램 URL <span class="label-sub">비워두면 계정명으로 자동 생성</span></label><input type="url" id="brand-url" placeholder="https://www.instagram.com/..."></div>
+      </div>
+      <div class="arc-dup" id="brand-dup" hidden></div>
+      <div class="modal-field"><label for="brand-note">참고 포인트 · 메모</label><textarea id="brand-note" rows="3" placeholder="톤앤매너, 촬영 구도, 컨텐츠 구성 등 참고할 점"></textarea></div>
+      <div class="modal-field">
+        <label>참고 게시물 URL <span class="label-sub">여러 개 등록할 수 있어요</span></label>
+        <div id="brand-posts-edit"></div>
+        <button type="button" class="arc-text-btn" id="brand-post-add">+ 게시물 링크 추가</button>
+      </div>
+      <label class="share-cc-label"><input type="checkbox" id="brand-fav"><span class="share-cc-text">즐겨찾기</span></label>
+      <div class="modal-footer">
+        <button type="button" class="arc-text-btn danger arc-footer-left" id="brand-delete" hidden>삭제</button>
+        <button type="button" class="modal-cancel" data-close="brand-modal">취소</button>
+        <button type="submit" class="primary-btn">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== 카테고리 관리 ===== -->
+<div class="modal-overlay" id="brand-cat-modal">
+  <div class="modal-box arc-modal sm">
+    <div class="modal-head">
+      <h2>카테고리 관리 <span class="label-sub">이름을 바꾸면 해당 브랜드에도 반영돼요</span></h2>
+      <button type="button" class="modal-close" data-close="brand-cat-modal">✕</button>
+    </div>
+    <div class="arc-list" id="brand-cat-list"></div>
+    <div class="arc-list-add"><input type="text" id="brand-cat-new" placeholder="새 카테고리 (예: JEWELRY)" aria-label="새 카테고리 이름"><button type="button" class="arc-text-btn" id="brand-cat-add">+ 추가</button></div>
+  </div>
+</div>
+
+<!-- ===== 회의 유형 관리 ===== -->
+<div class="modal-overlay" id="meeting-type-modal">
+  <div class="modal-box arc-modal sm">
+    <div class="modal-head">
+      <h2>회의 유형 관리 <span class="label-sub">이름을 바꾸면 해당 회의록에도 반영돼요</span></h2>
+      <button type="button" class="modal-close" data-close="meeting-type-modal">✕</button>
+    </div>
+    <div class="arc-list" id="meeting-type-list"></div>
+    <div class="arc-list-add"><input type="text" id="meeting-type-new" placeholder="새 유형 (예: 시즌 기획 회의)" aria-label="새 유형 이름"><button type="button" class="arc-text-btn" id="meeting-type-add">+ 추가</button></div>
+  </div>
+</div>
+
 <!-- ===== 투두 행 메뉴 / 선택 팝업 (공용) ===== -->
 <div class="todo-pop" id="todo-pop" hidden></div>
 
@@ -389,5 +489,7 @@
 
 <script src="js/app.js?v=20261223f"></script>
 <script src="js/todo.js?v=20261223f"></script>
+<script src="js/brands.js?v=20261223f"></script>
+<script src="js/meetings.js?v=20261223f"></script>
 </body>
 </html>
