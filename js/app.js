@@ -40,13 +40,19 @@
   }
   // 담당자: 복수 담당자(assignees) + 예전 자유 입력값 중 팀원이 아닌 이름(기타)
   // 쉼표·슬래시 등으로 나누고, 띄어쓰기는 '수진 지민'처럼 팀원 이름끼리일 때만 나눔 ('외주 디자이너'는 그대로)
+  // 성까지 쓴 이름·'브랜딩파트'는 팀원 이름으로 자동 인식 (서수진→수진, 이지민→지민, 전유나→유나, 브랜딩파트→3명)
+  function normalizeNameText(text){
+    return String(text||"")
+      .replace(/브랜딩\s*(파트|팀)/g, "수진, 지민, 유나")
+      .replace(/서수진/g,"수진").replace(/이지민/g,"지민").replace(/전유나/g,"유나");
+  }
   function splitNames(text){
     const out = [];
-    String(text||"").split(/[,/·&+]+/).map(x=>x.trim()).filter(Boolean).forEach(piece=>{
+    normalizeNameText(text).split(/[,/·&+]+/).map(x=>x.trim()).filter(Boolean).forEach(piece=>{
       const words = piece.split(/\s+/);
       if(words.length>1 && words.every(w=>TEAM.includes(w))) out.push(...words); else out.push(piece);
     });
-    return out;
+    return [...new Set(out)];
   }
   function otherAssignees(r){ return splitNames(r.assignee).filter(n=>!TEAM.includes(n)); }
   function requestTeam(r){
