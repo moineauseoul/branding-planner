@@ -1,0 +1,177 @@
+/* Branding Planner — 투두 리스트 */
+.todo-toolbar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 13px;margin-bottom:14px;
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow);background:var(--surface)}
+.todo-range,.todo-layout{display:inline-flex;padding:3px;border-radius:9px;background:#eef3f6;gap:2px}
+.todo-range-btn,.todo-layout-btn{padding:5px 12px;border:0;border-radius:7px;background:none;color:var(--ink-soft);font-size:12.5px;font-weight:650;cursor:pointer}
+.todo-layout-btn{padding:5px 8px;display:grid;place-items:center}
+.todo-layout-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4}
+.todo-range-btn.active,.todo-layout-btn.active{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(38,49,59,.12)}
+.todo-toolbar-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.todo-tool-btn{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:#f8fafb;color:var(--ink-soft);font-size:12px;font-weight:600;cursor:pointer}
+.todo-tool-btn:hover{border-color:#b9cedd;color:var(--accent)}
+.todo-save{font-size:12px;color:var(--ink-faint);min-height:1em}
+.todo-save.is-saving{color:var(--ink-soft)}
+.todo-save.is-saved{color:#2f8a4a}
+.todo-save.is-error{color:#c92a2a;font-weight:650}
+
+/* 보드 레이아웃: 혼합형(기본) / 가로 3열 / 세로 */
+.todo-board{display:grid;gap:14px;align-items:start}
+.todo-board[data-layout="mixed"]{grid-template-columns:1fr 1fr;grid-template-areas:"jimin yuna" "sujin sujin"}
+.todo-board[data-layout="row"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"sujin jimin yuna"}
+.todo-board[data-layout="col"]{grid-template-columns:1fr;grid-template-areas:"sujin" "jimin" "yuna"}
+.todo-panel[data-owner="sujin"]{grid-area:sujin}
+.todo-panel[data-owner="jimin"]{grid-area:jimin}
+.todo-panel[data-owner="yuna"]{grid-area:yuna}
+.todo-loading{padding:40px;text-align:center;color:var(--ink-faint);font-size:13px;grid-column:1/-1}
+
+.todo-panel{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow);padding:12px 12px 8px}
+.todo-panel-head{display:flex;align-items:center;gap:8px;padding:0 2px 8px}
+.todo-panel-head h3{margin:0;font-size:15px;font-weight:780;letter-spacing:-.02em}
+.todo-count{font-size:11.5px;color:var(--ink-faint);font-weight:600}
+.todo-panel-tools{margin-left:auto;display:flex;gap:4px}
+
+/* 표 (스프레드시트처럼 간결하게) */
+.todo-cols,.todo-row{display:grid;grid-template-columns:46px minmax(0,1fr) 44px 54px 66px;gap:6px;align-items:start}
+.todo-cols{padding:0 6px 4px;font-size:10.5px;font-weight:650;color:var(--ink-faint);border-bottom:1px solid var(--line)}
+.todo-sec{border-bottom:1px solid #eef2f5}
+.todo-sec:last-of-type{border-bottom:0}
+.todo-sec-head{display:flex;align-items:center;gap:6px;width:100%;padding:7px 4px;border:0;background:none;color:var(--ink-soft);font-size:12px;text-align:left;cursor:pointer}
+.todo-sec-head b{font-weight:700;color:var(--ink)}
+.todo-sec-head.static{cursor:default}
+.todo-sec-head .caret{display:inline-block;width:10px;font-size:9px;color:var(--ink-faint);transition:transform .12s}
+.todo-sec-head.open .caret{transform:rotate(90deg)}
+.todo-sec-head.is-today b{color:var(--accent)}
+.todo-sec-sub{font-size:11px;color:var(--ink-faint)}
+.todo-sec-count{margin-left:auto;font-size:11px;color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.todo-sec.is-pinned .todo-sec-head b,.todo-recur .todo-sec-head b{font-size:10.5px;letter-spacing:.06em;color:var(--ink-soft)}
+.todo-rows{padding:0 0 6px}
+
+.todo-row{padding:2px 6px;border-radius:6px;min-height:30px}
+.todo-row:hover{background:#f6f9fb}
+.todo-row.is-hl,.todo-row.is-hl:hover{background:#fff4bf}
+.todo-row > *{align-self:center}
+.todo-title-wrap{display:flex;align-items:flex-start;gap:4px;min-width:0}
+.todo-title{flex:1;min-width:0;width:100%;min-height:0;height:26px;border:0;background:transparent;padding:4px 2px;font:inherit;font-size:13px;line-height:1.4;color:var(--ink);resize:none;overflow:hidden;border-radius:4px;box-shadow:none;display:block}
+.todo-title:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 1px #9fc0d4}
+.todo-row.is-done .todo-title{text-decoration:line-through;color:#9aa6b0}
+.todo-badge{flex:none;font-size:11px;line-height:1;padding:5px 1px 0;color:var(--ink-faint);cursor:default}
+.todo-badge.link{color:#4f7d99}
+
+.todo-dept,.todo-due,.todo-status{border:0;background:none;font:inherit;cursor:pointer;border-radius:5px;white-space:nowrap}
+.todo-dept{font-size:11px;font-weight:700;padding:4px 2px;text-align:left;color:var(--ink-soft)}
+.todo-dept.empty,.todo-due.empty{color:#c3ccd3}
+.todo-dept.dept-etc{color:var(--part-brand)}
+.todo-dept.dept-mkt{color:var(--part-mkt)}
+.todo-dept.dept-md{color:var(--part-online)}
+.todo-dept.dept-offline{color:var(--part-offline)}
+.todo-dept.dept-plan{color:var(--part-plan)}
+.todo-dept.dept-global{color:var(--accent-global)}
+.todo-dept.dept-cs{color:#868e96}
+.todo-due{font-size:12px;padding:4px 2px;color:var(--ink-soft);font-variant-numeric:tabular-nums;text-align:left}
+.todo-due.overdue{color:#c92a2a;font-weight:650}
+.todo-status{font-size:11px;font-weight:650;padding:3px 0;text-align:center;border:1px solid transparent}
+.todo-status.s-waiting{color:#62717e;background:#f1f4f6}
+.todo-status.s-progress{color:#1c6fb0;background:#e6f1fb}
+.todo-status.s-done{color:#2f8a4a;background:#e7f4ea}
+.todo-dept:hover,.todo-due:hover{background:#eef3f6}
+.todo-status:hover{border-color:#c6d4de}
+
+.todo-icons{display:flex;justify-content:flex-end;gap:1px;opacity:0;transition:opacity .12s}
+.todo-row:hover .todo-icons,.todo-row:focus-within .todo-icons,.todo-icons.always{opacity:1}
+.todo-icon{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:5px;background:none;color:#9aa6b0;cursor:pointer;padding:0}
+.todo-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.todo-icon:hover{background:#eef3f6;color:var(--accent)}
+.todo-icon.on{opacity:1}
+.todo-icons .todo-icon.hl.on{color:#c79a00}
+.todo-icons .todo-icon.pin.on{color:var(--accent)}
+.todo-row .todo-icon.on{visibility:visible}
+.todo-icon.txt{width:auto;padding:0 7px;font-size:11.5px;font-weight:650;color:var(--accent);border:1px solid #d3e4ee;background:#f8fbfd;height:24px}
+.todo-icon.txt:hover{background:#fff;border-color:#aec8d9}
+/* 켜진 하이라이트·고정 아이콘은 평소에도 보이게 */
+.todo-row .todo-icons:has(.on){opacity:1}
+.todo-row .todo-icons:has(.on) .todo-icon:not(.on){opacity:0}
+.todo-row:hover .todo-icons .todo-icon{opacity:1}
+
+.todo-add{display:block;width:100%;padding:5px 8px;border:0;background:none;color:var(--ink-faint);font-size:12px;text-align:left;cursor:pointer;border-radius:6px}
+.todo-add:hover{background:#f6f9fb;color:var(--accent)}
+.todo-older{display:block;width:100%;margin-top:4px;padding:7px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--ink-faint);font-size:12px;cursor:pointer}
+.todo-older:hover{color:var(--accent);border-color:#b9cedd}
+
+/* 반복 업무 */
+.recur-row{display:grid;grid-template-columns:46px minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:4px 6px;border-radius:6px;font-size:12.5px}
+.recur-row:hover{background:#f6f9fb}
+.recur-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.recur-freq-text{font-size:11px;color:var(--ink-faint);white-space:nowrap}
+.recur-row.paused .recur-title,.recur-row.ended .recur-title{color:#9aa6b0}
+.recur-scope{background:#f3f8fb;border:1px solid #d7e6ef;border-radius:9px;padding:9px 11px;font-size:12px;color:#284d66;margin-bottom:12px;line-height:1.6}
+.recur-scope span{color:var(--ink-faint)}
+.recur-freq{display:flex;gap:5px;flex-wrap:wrap}
+.recur-freq-btn,.recur-day{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:#f8fafb;color:var(--ink-soft);font-size:12.5px;font-weight:600;cursor:pointer}
+.recur-freq-btn.active,.recur-day.on{background:#e6f1f8;border-color:#9fc0d4;color:#284d66}
+.recur-days{display:flex;gap:4px;margin-top:8px}
+.recur-day{padding:6px 0;width:36px;text-align:center}
+.recur-monthday{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--ink-soft)}
+.recur-monthday label{margin:0}
+.recur-monthday input{width:70px}
+.recur-monthday small{color:var(--ink-faint)}
+
+/* 공용 팝업 */
+.todo-pop{position:fixed;z-index:120;min-width:140px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(38,49,59,.16)}
+.todo-pop-item{display:block;width:100%;padding:7px 10px;border:0;background:none;border-radius:7px;text-align:left;font-size:12.5px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.todo-pop-item:hover{background:#f1f6f9}
+.todo-pop-item.sel{color:var(--accent);font-weight:700}
+.todo-pop-item.danger{color:#c92a2a}
+.todo-pop-daterow{display:flex;gap:6px;padding:4px}
+.todo-pop-date{width:150px;padding:6px 8px;font-size:12.5px}
+.todo-pop-ok{padding:6px 10px;border:0;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+
+/* 가져오기 */
+.import-box{max-width:640px}
+.import-tools{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.import-tools input[type=text]{flex:1}
+.import-list{max-height:60vh;overflow-y:auto;border-top:1px solid var(--line)}
+.import-row{display:grid;grid-template-columns:46px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid #eef2f5}
+.import-row .todo-dept{grid-row:1/3;cursor:default}
+.import-title{font-size:13px;font-weight:600;color:var(--ink);min-width:0}
+.import-meta{grid-column:2;font-size:11.5px;color:var(--ink-faint)}
+.import-add{grid-column:3;grid-row:1/3;padding:5px 12px;border:1px solid #d3e4ee;border-radius:7px;background:#f8fbfd;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.import-add:hover:not(:disabled){background:#fff;border-color:#aec8d9}
+.import-add:disabled{color:#9aa6b0;border-color:var(--line);background:#f4f6f8;cursor:default}
+.import-row.linked .import-title{color:#9aa6b0}
+
+/* 휴지통 */
+.trash-list{max-height:60vh;overflow-y:auto}
+.trash-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eef2f5;font-size:12.5px}
+.trash-owner{font-weight:700;color:var(--ink-soft)}
+.trash-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trash-meta{font-size:11px;color:var(--ink-faint)}
+.trash-del{border:0;background:none;color:#c92a2a;font-size:12px;cursor:pointer}
+
+/* PC: 아이콘은 칸을 차지하지 않고, 마우스를 올렸을 때만 제목 오른쪽에 겹쳐 표시 → 제목 공간 최대 */
+@media (min-width:761px){
+  .todo-cols,.todo-row{grid-template-columns:46px minmax(0,1fr) 44px 54px}
+  .todo-cols span:last-child{display:none}
+  .todo-row{position:relative;--rowbg:#f6f9fb}
+  .todo-row.is-hl{--rowbg:#fff4bf}
+  .todo-row > .todo-icons{position:absolute;right:116px;top:50%;transform:translateY(-50%);padding-left:16px;
+    background:linear-gradient(90deg, transparent, var(--rowbg) 14px)}
+  .todo-row .todo-icons:has(.on){opacity:0}
+  .todo-row:hover .todo-icons,.todo-row:focus-within .todo-icons{opacity:1}
+}
+
+/* 좁은 화면: 세로로 자동 전환 */
+@media (max-width:980px){
+  .todo-board[data-layout]{grid-template-columns:1fr;grid-template-areas:"sujin" "jimin" "yuna"}
+}
+@media (max-width:760px){
+  .todo-toolbar{padding:8px 9px;gap:8px;margin-bottom:8px}
+  .todo-panel{padding:10px 8px 6px}
+  .todo-layout{display:none}
+  .todo-cols,.todo-row{grid-template-columns:40px minmax(0,1fr) 40px 50px 24px}
+  .todo-icons{opacity:1}
+  .todo-icons .todo-icon.hl,.todo-icons .todo-icon.pin{display:none}
+  .todo-icons .todo-icon.hl.on,.todo-icons .todo-icon.pin.on{display:none}
+  .recur-row{grid-template-columns:40px minmax(0,1fr) auto;row-gap:2px}
+  .recur-freq-text{grid-column:2}
+  .recur-row .todo-icons{grid-column:3;grid-row:1/3}
+}

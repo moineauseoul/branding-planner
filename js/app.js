@@ -88,6 +88,7 @@
   let editingScheduleId = null;
   let editingRequestId = null;
   let detailContext = null; // { type:'schedule'|'request', id }
+  const readyCallbacks = [];
   const LEGACY_COLOR_HEX = {
     amber:"#D9822B", rose:"#C2568B", green:"#2F9E44", violet:"#7048E8",
     blue:"#1C7ED6", gray:"#868E96", red:"#E03131", teal:"#0C8599"
@@ -676,6 +677,7 @@
       btn.classList.add("active");
       document.getElementById("tab-"+btn.dataset.tab).classList.add("active");
       if(btn.dataset.tab==="work" && workMode==="calendar") renderCalendar();
+      document.dispatchEvent(new CustomEvent("bp:tab", { detail: btn.dataset.tab }));
     });
   });
 
@@ -1726,6 +1728,7 @@
       plannerLogin.disabled = false;
       await initialLoad();
       plannerReady = true;
+      readyCallbacks.splice(0).forEach(fn=>{ try{ fn(); }catch(err){ console.error(err); } });
       subscribePlanner();
       syncCategoryColors();
       applyOwnerUI();
@@ -1749,4 +1752,14 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(renderCalendar, 200);
   });
+
+  /* ================= 다른 탭 모듈(투두·타브랜드·회의록)과 공유하는 기능 ================= */
+  window.BP = {
+    get sb(){ return sb; },
+    get isOwner(){ return isOwner; },
+    get ready(){ return plannerReady; },
+    state, DEPT_LABEL, STATUS_LABEL, TEAM,
+    requestTeam, assigneeLabel, escapeHtml, stripHtml, uid, openModal, closeModal, toast,
+    onReady(fn){ if(plannerReady) fn(); else readyCallbacks.push(fn); }
+  };
 })();

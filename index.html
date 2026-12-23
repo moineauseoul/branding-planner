@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fwntfkwdtftthnzqzonq.supabase.co" crossorigin>
 <link rel="stylesheet" href="css/style.css?v=20261223">
+<link rel="stylesheet" href="css/todo.css?v=20261223">
 </head>
 <body>
 <div class="planner-shell">
@@ -17,6 +18,7 @@
     <div class="planner-brand"><span class="planner-mark" aria-hidden="true">📅</span><span>Branding Planner</span></div>
     <nav class="tabs" aria-label="플래너 메뉴">
       <button type="button" class="tab-btn active" data-tab="work"><span class="tab-icon" aria-hidden="true">▦</span>업무 일정</button>
+      <button type="button" class="tab-btn" data-tab="todo"><span class="tab-icon" aria-hidden="true">☑</span>투두 리스트</button>
       <button type="button" class="tab-btn" data-tab="memo"><span class="tab-icon" aria-hidden="true">✧</span>메모</button>
     </nav>
     <nav class="site-nav" aria-label="관련 사이트">
@@ -126,6 +128,29 @@
         <div id="col-done"></div>
       </div>
     </div>
+    </div>
+  </div>
+
+  <!-- ===== 투두 리스트 TAB (js/todo.js) ===== -->
+  <div class="tab-panel" id="tab-todo">
+    <div class="todo-toolbar">
+      <div class="todo-range" role="group" aria-label="기간">
+        <button type="button" class="todo-range-btn" data-range="today">오늘</button>
+        <button type="button" class="todo-range-btn" data-range="week">이번 주</button>
+        <button type="button" class="todo-range-btn" data-range="all">전체</button>
+      </div>
+      <span class="todo-save" id="todo-save" aria-live="polite"></span>
+      <div class="todo-toolbar-right">
+        <button type="button" class="todo-tool-btn" id="todo-trash-btn" title="삭제한 업무 (7일 보관)">휴지통</button>
+        <div class="todo-layout" role="group" aria-label="배열 방식">
+          <button type="button" class="todo-layout-btn" data-layout="mixed" title="혼합형: 지민 | 유나 / 하단 수진"><svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="6" height="6" rx="1"/><rect x="8.5" y="1.5" width="6" height="6" rx="1"/><rect x="1.5" y="8.5" width="13" height="6" rx="1"/></svg></button>
+          <button type="button" class="todo-layout-btn" data-layout="row" title="가로 3열: 수진 | 지민 | 유나"><svg viewBox="0 0 16 16"><rect x="1" y="1.5" width="4" height="13" rx="1"/><rect x="6" y="1.5" width="4" height="13" rx="1"/><rect x="11" y="1.5" width="4" height="13" rx="1"/></svg></button>
+          <button type="button" class="todo-layout-btn" data-layout="col" title="세로 3열: 수진 → 지민 → 유나"><svg viewBox="0 0 16 16"><rect x="1.5" y="1" width="13" height="4" rx="1"/><rect x="1.5" y="6" width="13" height="4" rx="1"/><rect x="1.5" y="11" width="13" height="4" rx="1"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="todo-board" id="todo-board" data-layout="mixed">
+      <div class="todo-loading">투두 리스트를 불러오는 중이에요.</div>
     </div>
   </div>
 
@@ -328,8 +353,79 @@
   </div>
 </div>
 
+<!-- ===== 반복 업무 설정 ===== -->
+<div class="modal-overlay" id="recur-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="recur-modal-title">반복 업무</h2>
+      <button type="button" class="modal-close" data-close="recur-modal">✕</button>
+    </div>
+    <form id="recur-form">
+      <div class="recur-scope" id="recur-scope" hidden></div>
+      <div class="modal-row">
+        <div class="modal-field"><label for="recur-owner">담당자</label>
+          <select id="recur-owner"><option value="수진">수진</option><option value="지민">지민</option><option value="유나">유나</option></select></div>
+        <div class="modal-field"><label for="recur-dept">유관부서</label><select id="recur-dept"></select></div>
+      </div>
+      <div class="modal-field"><label for="recur-title">업무 제목</label><input type="text" id="recur-title" required></div>
+      <div class="modal-field">
+        <label>반복 주기</label>
+        <div class="recur-freq" role="group" aria-label="반복 주기">
+          <button type="button" class="recur-freq-btn" data-freq="daily">매일</button>
+          <button type="button" class="recur-freq-btn" data-freq="weekdays">평일만</button>
+          <button type="button" class="recur-freq-btn" data-freq="weekly">매주 요일</button>
+          <button type="button" class="recur-freq-btn" data-freq="monthly">매월 날짜</button>
+        </div>
+        <div class="recur-days" id="recur-days" hidden></div>
+        <div class="recur-monthday" id="recur-monthday" hidden><label for="recur-month-day">매월</label><input type="number" id="recur-month-day" min="1" max="31" value="1"><span>일 <small>(그 달에 없는 날짜면 말일)</small></span></div>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field"><label for="recur-start">반복 시작일</label><input type="date" id="recur-start" required></div>
+        <div class="modal-field"><label for="recur-end">반복 종료일 <span class="label-sub">비우면 계속 반복</span></label><input type="date" id="recur-end"></div>
+      </div>
+      <div class="modal-field"><label for="recur-due">마감일</label>
+        <select id="recur-due"><option value="0">생성일 당일</option><option value="1">생성일 +1일</option><option value="2">생성일 +2일</option><option value="3">생성일 +3일</option><option value="5">생성일 +5일</option><option value="7">생성일 +7일</option></select></div>
+      <div class="modal-footer">
+        <button type="button" class="detail-delete-link" id="recur-delete-btn" hidden>반복 종료 및 삭제</button>
+        <button type="button" class="modal-cancel" data-close="recur-modal">취소</button>
+        <button type="submit" class="primary-btn">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== 업무 일정 가져오기 ===== -->
+<div class="modal-overlay" id="import-modal">
+  <div class="modal-box import-box">
+    <div class="modal-head">
+      <h2 id="import-modal-title">기존 일정 가져오기</h2>
+      <button type="button" class="modal-close" data-close="import-modal">✕</button>
+    </div>
+    <div class="import-tools">
+      <input type="text" id="import-search" aria-label="제목·담당자·부서 검색" placeholder="제목·담당자·부서 검색">
+      <label class="filter-toggle"><input type="checkbox" id="import-hide-done" checked><span>완료 제외</span></label>
+    </div>
+    <div class="import-list" id="import-list"></div>
+  </div>
+</div>
+
+<!-- ===== 투두 휴지통 ===== -->
+<div class="modal-overlay" id="todo-trash-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2>휴지통 <span class="label-sub">삭제한 지 7일이 지나면 완전히 삭제돼요</span></h2>
+      <button type="button" class="modal-close" data-close="todo-trash-modal">✕</button>
+    </div>
+    <div class="trash-list" id="todo-trash-list"></div>
+  </div>
+</div>
+
+<!-- ===== 투두 행 메뉴 / 선택 팝업 (공용) ===== -->
+<div class="todo-pop" id="todo-pop" hidden></div>
+
 <div class="bp-toast" id="bp-toast" role="status" aria-live="polite"><span id="bp-toast-msg"></span><button type="button" id="bp-toast-action" hidden></button></div>
 
 <script src="js/app.js?v=20261223"></script>
+<script src="js/todo.js?v=20261223"></script>
 </body>
 </html>
