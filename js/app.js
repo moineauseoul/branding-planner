@@ -1192,21 +1192,7 @@
   }));
   /* 진행 상태 · 실제 완료일 */
   const reqStatusEl = document.getElementById("req-status");
-  const reqDoneField = document.getElementById("req-done-field");
-  const reqDoneAt = document.getElementById("req-done-at");
-  let reqStatusOnOpen = "waiting";
-  reqStatusEl.addEventListener("change", ()=>{
-    const done = reqStatusEl.value==="done";
-    reqDoneField.hidden = !done;
-    if(done && !reqDoneAt.value) reqDoneAt.value = todayStr();     // 완료로 바꾸는 순간 오늘 날짜
-    if(!done) reqDoneAt.value = "";                                 // 대기/진행중으로 바꾸면 완료일 초기화
-  });
-  function fillRequestStatus(status, doneAt){
-    reqStatusEl.value = status||"waiting";
-    reqStatusOnOpen = reqStatusEl.value;
-    reqDoneAt.value = doneAt||"";
-    reqDoneField.hidden = reqStatusEl.value!=="done";
-  }
+  function fillRequestStatus(status){ reqStatusEl.value = status||"waiting"; }
 
   function openRequestModalForCreate(){
     editingRequestId = null;
@@ -1216,7 +1202,7 @@
     currentLinks = [];
     renderLinkRows();
     setAssigneePicks([]);
-    fillRequestStatus("waiting","");
+    fillRequestStatus("waiting");
     openModal("request-modal");
   }
   function openRequestModalForEdit(r){
@@ -1227,11 +1213,9 @@
     document.getElementById("req-title").value = r.title||"";
     reqEditor.value = r.content||"";
     document.getElementById("req-due").value = r.due||"";
-    document.getElementById("req-start").value = r.startDate||"";
     setAssigneePicks(requestTeam(r));
     document.getElementById("req-assignee").value = otherAssignees(r).join(", ");
-    fillRequestStatus(r.status, r.doneAt);
-    document.getElementById("req-priority").value = r.priority||"mid";
+    fillRequestStatus(r.status);
     currentLinks = r.links ? r.links.map(l=>({type:l.type||"etc", url:l.url||""})) : (r.url ? [{type:"etc", url:r.url}] : []);
     renderLinkRows();
     openModal("request-modal");
@@ -1247,28 +1231,22 @@
     const contentHtml = reqEditor.value;
     const team = getAssigneePicks();
     const others = splitNames(document.getElementById("req-assignee").value).filter(n=>!team.includes(n));
-    let due = document.getElementById("req-due").value || null;
-    let startDate = document.getElementById("req-start").value || null;
-    if(startDate && due && startDate > due) startDate = due;
-    const status = reqStatusEl.value;
-    // 실제 완료일: 완료 상태일 때만. 비워두고 완료로 바꾸면 DB가 오늘 날짜를 자동 기록
-    let doneAt = status==="done" ? (reqDoneAt.value || null) : null;
+    const due = document.getElementById("req-due").value || null;
+    const status = reqStatusEl.value;     // 완료일은 DB가 상태 변경 시 자동 기록 (화면에는 표시하지 않음)
     const fields = {
       dept: document.getElementById("req-dept").value,
       requester: document.getElementById("req-requester").value.trim(),
       title, content: contentHtml, links, due,
       assignees: team,
       assignee: [...team, ...others].join(", "),     // 예전 방식과 호환되는 표시용 문자열
-      start_date: startDate,
-      status, done_at: doneAt,
-      priority: document.getElementById("req-priority").value
+      status
     };
 
     if(editingRequestId){
-      const { error } = await sb.from("requests").update(fields).eq("id", editingRequestId);
+      const { error } = await sb.from("requests").update(fields).eq("id", editingRequestId);   // 기존 우선순위·시작일 값은 건드리지 않음
       if(error){ alert("저장 실패: "+error.message+schemaHint(error)); return; }
     } else {
-      const { error } = await sb.from("requests").insert(Object.assign({ id: uid() }, fields));
+      const { error } = await sb.from("requests").insert(Object.assign({ id: uid(), priority:"mid" }, fields));
       if(error){ alert("저장 실패: "+error.message+schemaHint(error)); return; }
     }
     editingRequestId = null;
@@ -1284,7 +1262,6 @@
     top.className = "req-card-top";
     top.innerHTML = `
       <span class="req-dept-tag dept-${r.dept}">${DEPT_LABEL[r.dept]}</span>
-      <span class="req-priority ${r.priority}">${PRIORITY_LABEL[r.priority]}</span>
     `;
     card.appendChild(top);
 
@@ -1456,7 +1433,6 @@
       body.innerHTML = `
         <div class="detail-top-chips">
           <span class="req-dept-tag dept-${r.dept}">${DEPT_LABEL[r.dept]}</span>
-          <span class="req-priority ${r.priority}">${PRIORITY_LABEL[r.priority]}</span>
           <span class="status-pill status-${r.status}">${STATUS_LABEL[r.status]}</span>
         </div>
         <div class="detail-title${r.status==="done"?" done-item":""}">${escapeHtml(r.title)}</div>
@@ -1464,9 +1440,7 @@
         <div class="detail-meta-grid">
           ${r.requester ? `<div class="detail-meta-cell"><div class="k">요청자</div><div class="v">${escapeHtml(r.requester)}</div></div>` : ``}
           ${assigneeLabel(r) ? `<div class="detail-meta-cell"><div class="k">담당자</div><div class="v">${escapeHtml(assigneeLabel(r))}</div></div>` : ``}
-          ${r.startDate ? `<div class="detail-meta-cell"><div class="k">시작일</div><div class="v">${r.startDate}</div></div>` : ``}
           ${r.due ? `<div class="detail-meta-cell"><div class="k">마감일</div><div class="v"><span class="${detailDueUrgency==="overdue"?"due-overdue":detailDueUrgency==="soon"?"due-soon":""}">${r.due}${detailDueUrgency==="overdue"?" · 지연":detailDueUrgency==="soon"?" · 임박":""}</span></div></div>` : ``}
-          ${r.status==="done" && r.doneAt ? `<div class="detail-meta-cell"><div class="k">실제 완료일</div><div class="v">${r.doneAt}</div></div>` : ``}
           ${linksHtml}
         </div>
         ${isOwner && plannerReady ? `<div class="req-actions detail-status-actions" id="detail-status-actions"></div>` : ``}
@@ -1512,7 +1486,7 @@
       openRequestModalForEdit(r);
       editingRequestId = null;
       document.getElementById("request-modal-title").textContent = "요청 복제";
-      fillRequestStatus("waiting","");                            // 복제본은 대기중 · 완료일 없음
+      fillRequestStatus("waiting");                               // 복제본은 대기중 · 완료일 없음
     }
   });
   document.getElementById("detail-delete-btn").addEventListener("click", async ()=>{

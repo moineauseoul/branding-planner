@@ -232,12 +232,16 @@
       </div>
       <div class="modal-row">
         <div class="modal-field">
-          <label for="req-start">시작일</label>
-          <input type="date" id="req-start">
-        </div>
-        <div class="modal-field">
           <label for="req-due">마감일</label>
           <input type="date" id="req-due">
+        </div>
+        <div class="modal-field">
+          <label for="req-status">진행 상태</label>
+          <select id="req-status">
+            <option value="waiting">대기중</option>
+            <option value="progress">진행중</option>
+            <option value="done">완료</option>
+          </select>
         </div>
       </div>
       <div class="modal-field">
@@ -250,29 +254,7 @@
           <input type="text" id="req-assignee" class="assignee-other" aria-label="그 외 담당자">
         </div>
       </div>
-      <div class="modal-row">
-        <div class="modal-field">
-          <label for="req-status">진행 상태</label>
-          <select id="req-status">
-            <option value="waiting">대기중</option>
-            <option value="progress">진행중</option>
-            <option value="done">완료</option>
-          </select>
-        </div>
-        <div class="modal-field">
-          <label for="req-priority">우선순위</label>
-          <select id="req-priority">
-            <option value="mid">보통</option>
-            <option value="high">높음</option>
-            <option value="low">낮음</option>
-          </select>
-        </div>
-      </div>
-      <div class="modal-field" id="req-done-field" hidden>
-        <label for="req-done-at">실제 완료일</label>
-        <input type="date" id="req-done-at">
-        <div class="field-hint">완료로 바꾸면 오늘 날짜가 자동으로 기록돼요. 필요하면 직접 고칠 수 있어요.</div>
-      </div>
+
       <div class="modal-footer">
         <button type="button" class="modal-cancel" data-close="request-modal">취소</button>
         <button type="submit" class="primary-btn">저장</button>
