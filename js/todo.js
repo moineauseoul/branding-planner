@@ -124,7 +124,11 @@
     document.querySelectorAll(".todo-range-btn").forEach(b=>{ const on = b.dataset.range===range; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
     const lbl = $("todo-range-label"); if(lbl) lbl.textContent = rangeLabel();
     board.innerHTML = "";
-    OWNERS.forEach(o=> board.appendChild(renderPanel(o)));
+    // 가로 3열(PC): 날짜별 행 하나에 수진·지민·유나 박스 → 같은 날짜는 같은 높이·같은 위치에서 시작
+    const aligned = layout==="row" && !narrowMQ.matches;
+    board.dataset.aligned = aligned ? "1" : "";
+    if(aligned) renderAligned(board);
+    else OWNERS.forEach(o=> board.appendChild(renderPanel(o)));
     if(keep){
       const el = board.querySelector(`[data-todo-field="${keep.field}"][data-id="${keep.id}"]`);
       if(el){ el.value = keep.value; autoGrow(el); el.focus(); try{ el.setSelectionRange(keep.s, keep.e); }catch(_){} }
@@ -132,52 +136,78 @@
     requestAnimationFrame(()=> board.querySelectorAll(".todo-title").forEach(autoGrow));
   }
 
-  function renderPanel(owner){
-    const panel = document.createElement("section");
-    panel.className = "todo-panel";
-    panel.dataset.owner = OWNER_KEY[owner];
-    const mine = visible().filter(x=> x.owner===owner);
+  // 좁은 화면(980px 이하)에서는 담당자별 세로 배치로 전환
+  const narrowMQ = window.matchMedia("(max-width:980px)");
+  narrowMQ.addEventListener ? narrowMQ.addEventListener("change", ()=> render()) : narrowMQ.addListener(()=> render());
+
+  function panelHead(owner, mine){
     const t = today();
     const todayList = mine.filter(x=> !x.pinned && x.date===t);
     const done = doneCount(todayList), total = todayList.length;
-
-    // 담당자 헤더: 이름 · 오늘 완료 수(작은 회색 글씨) · 일정 가져오기
     const head = document.createElement("header");
     head.className = "todo-panel-head";
+    head.dataset.owner = OWNER_KEY[owner];
     head.innerHTML = `<h3>${owner}</h3><span class="tp-count" title="오늘 업무 ${total}개 중 ${done}개 완료">오늘 ${done}/${total} 완료</span>`;
     const imp = document.createElement("button");
     imp.type = "button"; imp.className = "todo-import-btn";
     imp.textContent = "일정 가져오기"; imp.title = "업무 일정에 등록된 일을 이 투두로 가져와요";
     imp.addEventListener("click", ()=> openImport(owner));
     head.appendChild(imp);
-    panel.appendChild(head);
-
-    const body = document.createElement("div");
-    body.className = "todo-panel-body";
-
-    // 📌 중요 업무: 원본 업무 하나를 모든 날짜 박스에서 같이 보여줌 (복제·새로 생성하지 않음)
-    const pinned = mine.filter(x=> x.pinned).sort(sortRows);
-
-    // 일자별
-    let dates = [...new Set(mine.filter(x=>!x.pinned).map(x=>x.date))];
+    return head;
+  }
+  function datesIn(list){
+    const t = today();
+    let dates = [...new Set(list.filter(x=>!x.pinned).map(x=>x.date))];
     if(!dates.includes(t)) dates.push(t);
     const [ws, we] = weekRange();
     dates = dates.filter(d=> range==="all" ? true : range==="today" ? d===t : (d>=ws && d<=we));
-    dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
+    return dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
+  }
+  function olderButton(list, dates){
+    if(range==="all") return null;
+    const older = list.filter(x=> !x.pinned && !dates.includes(x.date)).length;
+    if(!older) return null;
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "todo-older";
+    more.textContent = `다른 날짜 업무 ${older}개 · 전체 보기`;
+    more.addEventListener("click", ()=>{ range = "all"; save("bp_todo_range", range); render(); });
+    return more;
+  }
+  // 날짜 기준 정렬 그리드: [헤더 3칸] 다음에 날짜마다 [수진 | 지민 | 유나] 박스 한 행
+  // 업무가 없는 담당자도 그 날짜 박스를 보여줘서 줄을 맞춤. 높이는 그 행에서 가장 긴 박스에 맞춰 자동으로 늘어남
+  function renderAligned(board){
+    const all = visible();
+    const by = Object.fromEntries(OWNERS.map(o=> [o, all.filter(x=> x.owner===o)]));
+    OWNERS.forEach(o=> board.appendChild(panelHead(o, by[o])));
+    const dates = datesIn(all);
+    dates.forEach(d=>{
+      OWNERS.forEach(o=>{
+        const rows = by[o].filter(x=> !x.pinned && x.date===d).sort(sortRows);
+        const pinned = by[o].filter(x=> x.pinned).sort(sortRows);
+        board.appendChild(dateSection(d, rows, o, pinned));
+      });
+    });
+    const more = olderButton(all, dates);
+    if(more) board.appendChild(more);
+  }
+
+  function renderPanel(owner){
+    const panel = document.createElement("section");
+    panel.className = "todo-panel";
+    panel.dataset.owner = OWNER_KEY[owner];
+    const mine = visible().filter(x=> x.owner===owner);
+    panel.appendChild(panelHead(owner, mine));
+    const body = document.createElement("div");
+    body.className = "todo-panel-body";
+    // 📌 중요 업무: 원본 업무 하나를 모든 날짜 박스에서 같이 보여줌 (복제·새로 생성하지 않음)
+    const pinned = mine.filter(x=> x.pinned).sort(sortRows);
+    const dates = datesIn(mine);
     dates.forEach(d=>{
       const rows = mine.filter(x=> !x.pinned && x.date===d).sort(sortRows);
       body.appendChild(dateSection(d, rows, owner, pinned));
     });
-    if(range!=="all"){
-      const older = mine.filter(x=> !x.pinned && !dates.includes(x.date)).length;
-      if(older){
-        const more = document.createElement("button");
-        more.type = "button"; more.className = "todo-older";
-        more.textContent = `다른 날짜 업무 ${older}개 · 전체 보기`;
-        more.addEventListener("click", ()=>{ range = "all"; save("bp_todo_range", range); render(); });
-        body.appendChild(more);
-      }
-    }
+    const more = olderButton(mine, dates);
+    if(more) body.appendChild(more);
     panel.appendChild(body);
     return panel;
   }
@@ -188,6 +218,7 @@
     const sec = document.createElement("div");
     sec.className = "todo-sec todo-day" + (d===t ? " is-today" : "") + (d < t ? " is-past" : "") + (open ? "" : " is-closed");
     sec.dataset.date = d;
+    sec.dataset.owner = OWNER_KEY[owner];
     const head = document.createElement("button");
     head.type = "button";
     head.className = "todo-sec-head" + (open ? " open" : "");

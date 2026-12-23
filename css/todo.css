@@ -2,9 +2,7 @@
 #tab-todo{--t-ink:#292929;--t-sub:#888888;--t-faint:#b8b8b8;--t-line:#E8E8E8;--t-hover:#F7F7F7;--t-hl:#FFF4C2;
   --t-wait:#b3b3b3;--t-prog:#6f8fae;--t-done:#6f9a7c}
 
-/* 투두 탭에서는 상단 타이틀 영역을 줄여 업무를 한 화면에 더 많이 */
-body[data-tab="todo"] .top{min-height:0;padding:12px 18px;margin-bottom:12px;align-items:center}
-body[data-tab="todo"] .brand-title{font-size:1.3rem}
+/* 상단 Branding Planner 배너는 다른 탭과 같은 공통 헤더(style.css .top)를 그대로 사용 */
 
 /* ---------- 툴바: 배경·테두리 없이 ---------- */
 .todo-toolbar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:0 2px;margin-bottom:12px}
@@ -33,6 +31,10 @@ body[data-tab="todo"] .brand-title{font-size:1.3rem}
 .todo-panel[data-owner="sujin"]{grid-area:sujin}
 .todo-panel[data-owner="jimin"]{grid-area:jimin}
 .todo-panel[data-owner="yuna"]{grid-area:yuna}
+/* 가로 3열 + 날짜 정렬: 헤더 3칸 → 날짜마다 박스 3개가 한 행. 같은 행 박스는 같은 높이(가장 긴 박스 기준) */
+.todo-board[data-aligned="1"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:none;column-gap:22px;row-gap:14px;align-items:stretch}
+.todo-board[data-aligned="1"] > .todo-panel-head{margin-bottom:0}
+.todo-board[data-aligned="1"] > .todo-older{grid-column:1/-1;justify-self:start}
 .todo-loading{padding:40px;text-align:center;color:var(--t-sub);font-size:14px;grid-column:1/-1}
 
 /* ---------- 담당자 영역: 이름 + 얇은 가로선, 그 아래 날짜 박스가 세로로 쌓임 ---------- */
@@ -120,7 +122,7 @@ body[data-tab="todo"] .brand-title{font-size:1.3rem}
 .todo-add-cancel{color:var(--t-faint)}
 
 /* ---------- 날짜별 박스: 날짜 → 중요 업무(있을 때만) → 일반 투두 → + 업무 추가 ---------- */
-.todo-day{background:#fff;border:1px solid var(--t-line);border-radius:8px;padding:12px 14px 8px}
+.todo-day{container-type:inline-size;min-width:0;background:#fff;border:1px solid var(--t-line);border-radius:8px;padding:12px 14px 8px}
 .todo-day.is-closed{padding-bottom:12px}
 .todo-sec-head{display:flex;align-items:center;gap:6px;width:100%;padding:0 0 8px;border:0;background:none;color:var(--t-ink);text-align:left;cursor:pointer}
 .todo-day.is-closed .todo-sec-head{padding-bottom:0}
