@@ -22,7 +22,7 @@
   let todos = [];
   let loaded = false, started = false;
   let range = load("bp_todo_range", "all");
-  let layout = load("bp_todo_layout", "mixed");
+  let layout = load("bp_todo_layout2", "row");   // 기본: 수진 | 지민 | 유나 가로 3열
   const openDates = new Set();      // 사용자가 펼친 지난 날짜
   const closedDates = new Set();    // 사용자가 접은 오늘/미래 날짜
   const titleTimers = new Map();
@@ -155,9 +155,8 @@
     const body = document.createElement("div");
     body.className = "todo-panel-body";
 
-    // 📌 고정 업무
+    // 📌 중요 업무: 원본 업무 하나를 모든 날짜 박스에서 같이 보여줌 (복제·새로 생성하지 않음)
     const pinned = mine.filter(x=> x.pinned).sort(sortRows);
-    body.appendChild(pinnedSection(pinned, owner));
 
     // 일자별
     let dates = [...new Set(mine.filter(x=>!x.pinned).map(x=>x.date))];
@@ -167,7 +166,7 @@
     dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
     dates.forEach(d=>{
       const rows = mine.filter(x=> !x.pinned && x.date===d).sort(sortRows);
-      body.appendChild(dateSection(d, rows, owner));
+      body.appendChild(dateSection(d, rows, owner, pinned));
     });
     if(range!=="all"){
       const older = mine.filter(x=> !x.pinned && !dates.includes(x.date)).length;
@@ -183,39 +182,19 @@
     return panel;
   }
 
-  function pinnedSection(rows, owner){
-    const sec = document.createElement("div");
-    sec.className = "todo-sec is-pinned" + (rows.length ? "" : " is-empty");
-    const head = document.createElement("div");
-    head.className = "todo-sec-head static";
-    head.innerHTML = `<b>📌 고정 업무</b>`;
-    const pkey = `${owner}|pin`;
-    const add = iconBtn(ICON.plus, "고정 업무 추가", ()=> openAdder({ key:pkey, owner, date:today(), pinned:true }));
-    add.classList.add("todo-pin-add");
-    head.appendChild(add);
-    sec.appendChild(head);
-    if(rows.length){
-      const list = document.createElement("div");
-      list.className = "todo-rows";
-      rows.forEach(r=> list.appendChild(row(r)));
-      sec.appendChild(list);
-    }
-    if(adder && adder.key===pkey){ sec.classList.remove("is-empty"); sec.appendChild(addRow()); }
-    return sec;
-  }
-
-  function dateSection(d, rows, owner){
+  function dateSection(d, rows, owner, pinned){
     const t = today();
     const open = d >= t ? !closedDates.has(d) : openDates.has(d);
     const sec = document.createElement("div");
-    sec.className = "todo-sec" + (d===t ? " is-today" : "") + (d < t ? " is-past" : "");
+    sec.className = "todo-sec todo-day" + (d===t ? " is-today" : "") + (d < t ? " is-past" : "") + (open ? "" : " is-closed");
+    sec.dataset.date = d;
     const head = document.createElement("button");
     head.type = "button";
     head.className = "todo-sec-head" + (open ? " open" : "");
     head.setAttribute("aria-expanded", String(open));
-    const rel = d===addDays(t,-1) ? "어제" : d===addDays(t,1) ? "내일" : "";
+    const rel = d===t ? "오늘" : d===addDays(t,-1) ? "어제" : d===addDays(t,1) ? "내일" : "";
     head.innerHTML = `<span class="caret" aria-hidden="true">▸</span><b>${md(d)} (${WD[dow(d)]})</b>`;
-    head.title = d===t ? "오늘" : rel || "";
+    head.title = rel;
     head.addEventListener("click", ()=>{
       if(d >= t){ closedDates.has(d) ? closedDates.delete(d) : closedDates.add(d); }
       else { openDates.has(d) ? openDates.delete(d) : openDates.add(d); }
@@ -223,10 +202,19 @@
     });
     sec.appendChild(head);
     if(!open) return sec;
-    const list = document.createElement("div");
-    list.className = "todo-rows";
-    rows.forEach(r=> list.appendChild(row(r)));
-    sec.appendChild(list);
+    // 중요 업무 (있을 때만) — 날짜 바로 아래
+    if(pinned.length){
+      const pins = document.createElement("div");
+      pins.className = "todo-pins";
+      pinned.forEach(p=> pins.appendChild(pinLine(p, d)));
+      sec.appendChild(pins);
+    }
+    if(rows.length){
+      const list = document.createElement("div");
+      list.className = "todo-rows";
+      rows.forEach(r=> list.appendChild(row(r)));
+      sec.appendChild(list);
+    }
     const key = `${owner}|${d}`;
     if(adder && adder.key===key){ sec.appendChild(addRow()); return sec; }
     const add = document.createElement("button");
@@ -236,6 +224,48 @@
     add.addEventListener("click", ()=> openAdder({ key, owner, date:d, pinned:false }));
     sec.appendChild(add);
     return sec;
+  }
+
+  // 중요 업무 한 줄: 📌 | 업무 제목  (부서·마감·진행은 숨김, 마우스를 올리면 완료·더보기)
+  function pinLine(t, d){
+    const el = document.createElement("div");
+    el.className = "todo-pinline" + (t.status==="done" ? " is-done" : "") + (t.highlight ? " is-hl" : "");
+    el.dataset.id = t.id;
+    const pinBtn = document.createElement("button");
+    pinBtn.type = "button"; pinBtn.className = "todo-pin-emoji";
+    pinBtn.textContent = "📌";
+    pinBtn.title = "중요 업무 해제 (원래 날짜의 리스트로 돌아가요)";
+    pinBtn.setAttribute("aria-label", "중요 업무 해제");
+    pinBtn.addEventListener("click", e=>{ e.stopPropagation(); unpin(t); });
+    const ta = document.createElement("textarea");
+    ta.className = "todo-title todo-pin-title"; ta.rows = 1; ta.value = t.title||"";
+    ta.dataset.id = t.id; ta.dataset.todoField = "pin@"+d;    // 날짜 박스마다 따로 포커스 유지
+    ta.setAttribute("aria-label", "중요 업무 제목");
+    let timer = null;
+    ta.addEventListener("input", ()=>{ autoGrow(ta); clearTimeout(timer); timer = setTimeout(()=> commitTitle(t, ta.value, false), 600); });
+    ta.addEventListener("keydown", e=>{
+      if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); ta.blur(); }
+      if(e.key==="Escape"){ ta.value = t.title||""; ta.blur(); }
+    });
+    ta.addEventListener("blur", ()=>{ clearTimeout(timer); const v = ta.value.trim(); if(v && v!==(t.title||"")) commitTitle(t, v, true).then(render); else if(!v){ ta.value = t.title||""; } });
+    const icons = document.createElement("div");
+    icons.className = "todo-icons";
+    const chk = iconBtn(ICON.check, t.status==="done" ? "완료 취소" : "완료로 표시", ()=> patchTodo(t, { status: t.status==="done" ? "waiting" : "done" }).then(render));
+    chk.classList.add("chk"); chk.classList.toggle("on", t.status==="done");
+    const more = iconBtn(ICON.more, "더보기", (e, b)=> openPop(b, [["unpin","중요 업무 해제"], ["hl", t.highlight ? "하이라이트 해제" : "하이라이트"], ["del","삭제","danger"]], null, async v=>{
+      if(v==="unpin") return unpin(t);
+      if(v==="hl"){ await patchTodo(t, { highlight: !t.highlight }); render(); }
+      if(v==="del") return deleteTodo(t);
+    }));
+    more.classList.add("more");
+    icons.append(chk, more);
+    el.append(pinBtn, ta, icons);
+    return el;
+  }
+  async function unpin(t){
+    await patchTodo(t, { pinned:false });   // 원본 업무와 날짜는 그대로 → 원래 날짜 리스트로 돌아감
+    render();
+    BP.toast("중요 업무를 해제했어요", { label:"되돌리기", run: async ()=>{ await patchTodo(t, { pinned:true }); render(); } }, 6000);
   }
 
   function iconBtn(content, tip, onClick, kind){
@@ -316,9 +346,9 @@
     // 아이콘: 고정 · 형광펜 · 더보기
     const icons = document.createElement("div");
     icons.className = "todo-icons";
-    const pin = iconBtn(ICON.pin, t.pinned ? "고정 해제 (원래 날짜로 돌아가요)" : "상단에 고정", ()=> patchTodo(t, { pinned: !t.pinned }).then(render));
+    const pin = iconBtn(ICON.pin, t.pinned ? "중요 업무 해제" : "중요 업무로 지정 (모든 날짜 박스 위에 표시)", ()=> patchTodo(t, { pinned: !t.pinned }).then(render));
     pin.classList.add("pin"); pin.classList.toggle("on", !!t.pinned);
-    const hl = iconBtn(ICON.hl, t.highlight ? "하이라이트 해제" : "중요 업무 하이라이트", ()=> patchTodo(t, { highlight: !t.highlight }).then(render));
+    const hl = iconBtn(ICON.hl, t.highlight ? "하이라이트 해제" : "형광펜 하이라이트", ()=> patchTodo(t, { highlight: !t.highlight }).then(render));
     hl.classList.add("hl"); hl.classList.toggle("on", !!t.highlight);
     const more = iconBtn(ICON.more, "더보기 (이월·복제·삭제)", (e, b)=> rowMenu(b, t));
     more.classList.add("more");
@@ -622,7 +652,7 @@
   $("todo-trash-btn").addEventListener("click", ()=>{ renderTrash(); BP.openModal("todo-trash-modal"); });
 
   /* ---------- 툴바 ---------- */
-  document.querySelectorAll(".todo-layout-btn").forEach(b=> b.addEventListener("click", ()=>{ layout = b.dataset.layout; save("bp_todo_layout", layout); render(); }));
+  document.querySelectorAll(".todo-layout-btn").forEach(b=> b.addEventListener("click", ()=>{ layout = b.dataset.layout; save("bp_todo_layout2", layout); render(); }));
   document.querySelectorAll(".todo-range-btn").forEach(b=> b.addEventListener("click", ()=>{ range = b.dataset.range; save("bp_todo_range", range); render(); }));
 
   /* ---------- 시작 ---------- */
