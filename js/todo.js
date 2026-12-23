@@ -1,5 +1,5 @@
-/* Branding Planner — 투두 리스트 (일자별 투두 · 상단 고정 · 반복 업무 · 업무 일정 연동)
-   로그인 없이 누구나 작성/수정 (todos, todo_recurring 테이블) */
+/* Branding Planner — 투두 리스트 (일자별 투두 · 상단 고정 · 업무 일정 연동)
+   로그인 없이 누구나 작성/수정 (todos 테이블) */
 (function(){
   "use strict";
   const BP = window.BP;
@@ -13,18 +13,15 @@
   const DEPT_ORDER = ["etc","mkt","md","offline","plan","global","cs"];
   const WD = ["일","월","화","수","목","금","토"];
   const TRASH_DAYS = 7;
-  const CATCHUP_DAYS = 62;      // 반복 업무: 접속하지 않은 날도 최대 두 달까지 거슬러 생성
 
   const $ = id => document.getElementById(id);
   const esc = BP.escapeHtml;
   let todos = [];
-  let rules = [];
   let loaded = false, started = false;
   let range = load("bp_todo_range", "all");
   let layout = load("bp_todo_layout", "mixed");
   const openDates = new Set();      // 사용자가 펼친 지난 날짜
   const closedDates = new Set();    // 사용자가 접은 오늘/미래 날짜
-  const recurOpen = new Set();      // 반복 업무 영역 펼친 담당자
   const titleTimers = new Map();
 
   function load(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
@@ -38,7 +35,6 @@
   function dow(s){ return new Date(s+"T00:00:00Z").getUTCDay(); }
   function md(s){ return s ? `${+s.slice(5,7)}.${s.slice(8,10)}` : ""; }
   function weekRange(){ const t = today(); const start = addDays(t, -dow(t)); return [start, addDays(start, 6)]; }
-  function daysInMonth(s){ const d = new Date(s.slice(0,7)+"-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth()+1); d.setUTCDate(0); return d.getUTCDate(); }
 
   /* ---------- 저장 상태 표시 ---------- */
   let pending = 0, saveTimer = null;
@@ -71,17 +67,13 @@
     if(i>-1) arr[i] = Object.assign(arr[i], row); else arr.push(row);
   }
   async function loadAll(){
-    const [t, r] = await Promise.all([
-      sb().from("todos").select("*"),
-      sb().from("todo_recurring").select("*")
-    ]);
-    if(t.error || r.error){
-      const err = t.error || r.error;
+    const t = await sb().from("todos").select("*");
+    if(t.error){
+      const err = t.error;
       $("todo-board").innerHTML = `<div class="todo-loading">투두 리스트를 불러오지 못했어요.${/relation|does not exist|schema/i.test(err.message||"") ? "<br>Supabase에서 01_schema.sql을 먼저 실행해주세요." : ""}</div>`;
       return false;
     }
     todos = t.data || [];
-    rules = r.data || [];
     loaded = true;
     purgeTrash();
     return true;
@@ -100,65 +92,20 @@
         else upsertLocal(todos, p.new);
         scheduleRender();
       }).subscribe();
-    sb().channel("todo-recurring-changes")
-      .on("postgres_changes", { event:"*", schema:"public", table:"todo_recurring" }, p=>{
-        if(p.eventType==="DELETE") rules = rules.filter(x=>x.id!==p.old.id);
-        else upsertLocal(rules, p.new);
-        scheduleRender();
-      }).subscribe();
-  }
-
-  /* ---------- 반복 업무 자동 생성 (중복은 DB 고유 규칙이 막음) ---------- */
-  function ruleMatches(r, d){
-    const w = dow(d);
-    if(r.freq==="daily") return true;
-    if(r.freq==="weekdays") return w>=1 && w<=5;
-    if(r.freq==="weekly") return (r.weekdays||[]).includes(w);
-    if(r.freq==="monthly"){
-      const day = +d.slice(8,10), want = r.month_day||1, last = daysInMonth(d);
-      return day===want || (want>last && day===last);
-    }
-    return false;
-  }
-  let generating = false;
-  async function generateRecurring(){
-    if(generating || !loaded) return;
-    generating = true;
-    const t = today();
-    let created = 0;
-    try{
-      for(const r of rules.slice()){
-        if(r.paused) continue;
-        let from = r.generated_until ? addDays(r.generated_until, 1) : r.start_date;
-        if(from < r.start_date) from = r.start_date;
-        if(from < addDays(t, -CATCHUP_DAYS)) from = addDays(t, -CATCHUP_DAYS);
-        let to = t;
-        if(r.end_date && r.end_date < to) to = r.end_date;
-        if(from > to) continue;
-        for(let d = from; d <= to; d = addDays(d, 1)){
-          if(!ruleMatches(r, d)) continue;
-          if(todos.some(x=> x.recurring_id===r.id && x.recur_date===d)) continue;
-          const row = { id:uid(), owner:r.owner, date:d, dept:r.dept||null, title:r.title, due:addDays(d, r.due_offset||0),
-                        status:"waiting", recurring_id:r.id, recur_date:d, sort:Date.now()+created };
-          const { data, error } = await sb().from("todos").insert(row).select().single();
-          if(error){ if(error.code!=="23505") console.warn("반복 업무 생성 실패", error.message); continue; }   // 23505 = 다른 사람이 먼저 생성
-          upsertLocal(todos, data); created++;
-        }
-        if(r.generated_until !== to){
-          r.generated_until = to;
-          await sb().from("todo_recurring").update({ generated_until: to }).eq("id", r.id);
-        }
-      }
-    } finally { generating = false; }
-    if(created) render();
   }
 
   /* ---------- 렌더 ---------- */
   let renderQueued = false;
   function scheduleRender(){ if(renderQueued) return; renderQueued = true; requestAnimationFrame(()=>{ renderQueued = false; render(); }); }
   const visible = ()=> todos.filter(x=> !x.deleted_at);
-  function counts(list){ return `${list.filter(x=>x.status==="done").length}/${list.length}`; }
+  const doneCount = list => list.filter(x=>x.status==="done").length;
   function sortRows(a, b){ return (a.sort||0)-(b.sort||0) || String(a.created_at||"").localeCompare(String(b.created_at||"")); }
+  function rangeLabel(){
+    const t = today();
+    if(range==="today") return `${+t.slice(5,7)}월 ${+t.slice(8,10)}일 (${WD[dow(t)]})`;
+    if(range==="week"){ const [s, e] = weekRange(); return `${md(s)} (${WD[dow(s)]}) – ${md(e)} (${WD[dow(e)]})`; }
+    return "전체 날짜";
+  }
 
   function render(){
     const board = $("todo-board");
@@ -170,14 +117,16 @@
       keep = { id: act.dataset.id, field: act.dataset.todoField, value: act.value, s: act.selectionStart, e: act.selectionEnd };
     }
     board.dataset.layout = layout;
-    document.querySelectorAll(".todo-layout-btn").forEach(b=> b.classList.toggle("active", b.dataset.layout===layout));
-    document.querySelectorAll(".todo-range-btn").forEach(b=> b.classList.toggle("active", b.dataset.range===range));
+    document.querySelectorAll(".todo-layout-btn").forEach(b=>{ const on = b.dataset.layout===layout; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
+    document.querySelectorAll(".todo-range-btn").forEach(b=>{ const on = b.dataset.range===range; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
+    const lbl = $("todo-range-label"); if(lbl) lbl.textContent = rangeLabel();
     board.innerHTML = "";
     OWNERS.forEach(o=> board.appendChild(renderPanel(o)));
     if(keep){
       const el = board.querySelector(`[data-todo-field="${keep.field}"][data-id="${keep.id}"]`);
       if(el){ el.value = keep.value; autoGrow(el); el.focus(); try{ el.setSelectionRange(keep.s, keep.e); }catch(_){} }
     }
+    requestAnimationFrame(()=> board.querySelectorAll(".todo-title").forEach(autoGrow));
   }
 
   function renderPanel(owner){
@@ -187,30 +136,35 @@
     const mine = visible().filter(x=> x.owner===owner);
     const t = today();
     const todayList = mine.filter(x=> !x.pinned && x.date===t);
+    const done = doneCount(todayList), total = todayList.length;
+    const pct = total ? Math.round(done/total*100) : 0;
 
-    const head = document.createElement("div");
+    // 담당자 헤더: 이름 · 오늘 완료 수 · 진행률 바 · 일정 가져오기
+    const head = document.createElement("header");
     head.className = "todo-panel-head";
-    head.innerHTML = `<h3>${owner}</h3><span class="todo-count" title="오늘 완료 / 전체">오늘 ${counts(todayList)}</span>`;
-    const tools = document.createElement("div");
-    tools.className = "todo-panel-tools";
-    tools.appendChild(iconBtn("가져오기", "업무 일정에서 기존 일정 가져오기", ()=> openImport(owner), "txt"));
-    head.appendChild(tools);
+    head.innerHTML = `<h3>${owner}</h3>
+      <div class="tp-progress" title="오늘 업무 ${total}개 중 ${done}개 완료">
+        <div class="tp-progress-text">오늘 <b>${done}</b> / ${total} 완료</div>
+        <div class="tp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${owner} 오늘 진행률"><i style="width:${pct}%"></i></div>
+      </div>`;
+    const imp = document.createElement("button");
+    imp.type = "button"; imp.className = "todo-import-btn";
+    imp.textContent = "일정 가져오기"; imp.title = "업무 일정에 등록된 일을 이 투두로 가져와요";
+    imp.addEventListener("click", ()=> openImport(owner));
+    head.appendChild(imp);
     panel.appendChild(head);
 
-    // 표 머리
+    const body = document.createElement("div");
+    body.className = "todo-panel-body";
+    // 표 머리 (넓은 화면에서만)
     const cols = document.createElement("div");
     cols.className = "todo-cols";
-    cols.innerHTML = `<span>부서</span><span>업무</span><span>마감</span><span>진행</span><span></span>`;
-    panel.appendChild(cols);
+    cols.innerHTML = `<span></span><span>부서</span><span>업무</span><span>마감</span><span>진행</span><span></span>`;
+    body.appendChild(cols);
 
-    // PINNED TASK
+    // 📌 고정 업무
     const pinned = mine.filter(x=> x.pinned).sort(sortRows);
-    const pinSec = section("PINNED TASK", "상단 고정 업무", pinned, { pinned:true, owner });
-    pinSec.classList.add("is-pinned");
-    panel.appendChild(pinSec);
-
-    // RECURRING TASK (기본 접힘)
-    panel.appendChild(recurSection(owner));
+    body.appendChild(pinnedSection(pinned, owner));
 
     // 일자별
     let dates = [...new Set(mine.filter(x=>!x.pinned).map(x=>x.date))];
@@ -220,7 +174,7 @@
     dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
     dates.forEach(d=>{
       const rows = mine.filter(x=> !x.pinned && x.date===d).sort(sortRows);
-      panel.appendChild(section(d, null, rows, { date:d, owner }));
+      body.appendChild(dateSection(d, rows, owner));
     });
     if(range!=="all"){
       const older = mine.filter(x=> !x.pinned && !dates.includes(x.date)).length;
@@ -229,44 +183,60 @@
         more.type = "button"; more.className = "todo-older";
         more.textContent = `다른 날짜 업무 ${older}개 · 전체 보기`;
         more.addEventListener("click", ()=>{ range = "all"; save("bp_todo_range", range); render(); });
-        panel.appendChild(more);
+        body.appendChild(more);
       }
     }
+    panel.appendChild(body);
     return panel;
   }
 
-  function section(key, label, rows, ctx){
-    const t = today();
+  function pinnedSection(rows, owner){
     const sec = document.createElement("div");
-    sec.className = "todo-sec";
-    const isDate = !!ctx.date;
-    const open = !isDate ? true : (ctx.date >= t ? !closedDates.has(ctx.date) : openDates.has(ctx.date));
+    sec.className = "todo-sec is-pinned" + (rows.length ? "" : " is-empty");
+    const head = document.createElement("div");
+    head.className = "todo-sec-head static";
+    head.innerHTML = `<b>📌 고정 업무</b>${rows.length ? `<span class="todo-sec-count">${doneCount(rows)}/${rows.length}</span>` : `<span class="todo-sec-empty">고정한 업무가 없어요</span>`}`;
+    const add = iconBtn(ICON.plus, "고정 업무 추가", ()=> addTodo({ pinned:true, owner }));
+    add.classList.add("todo-pin-add");
+    head.appendChild(add);
+    sec.appendChild(head);
+    if(rows.length){
+      const list = document.createElement("div");
+      list.className = "todo-rows";
+      rows.forEach(r=> list.appendChild(row(r)));
+      sec.appendChild(list);
+    }
+    return sec;
+  }
+
+  function dateSection(d, rows, owner){
+    const t = today();
+    const open = d >= t ? !closedDates.has(d) : openDates.has(d);
+    const sec = document.createElement("div");
+    sec.className = "todo-sec" + (d===t ? " is-today" : "") + (d < t ? " is-past" : "");
     const head = document.createElement("button");
     head.type = "button";
-    head.className = "todo-sec-head" + (isDate && ctx.date===t ? " is-today" : "") + (open ? " open" : "");
-    if(isDate){
-      const rel = ctx.date===t ? " · 오늘" : ctx.date===addDays(t,-1) ? " · 어제" : ctx.date===addDays(t,1) ? " · 내일" : "";
-      head.innerHTML = `<span class="caret">▸</span><b>${md(ctx.date)} (${WD[dow(ctx.date)]})${rel}</b><span class="todo-sec-count">${rows.length ? counts(rows) : ""}</span>`;
-      head.addEventListener("click", ()=>{
-        if(ctx.date >= t){ closedDates.has(ctx.date) ? closedDates.delete(ctx.date) : closedDates.add(ctx.date); }
-        else { openDates.has(ctx.date) ? openDates.delete(ctx.date) : openDates.add(ctx.date); }
-        render();
-      });
-    } else {
-      head.classList.add("static");
-      head.innerHTML = `<b>${key}</b><span class="todo-sec-sub">${label||""}</span><span class="todo-sec-count">${rows.length ? counts(rows) : ""}</span>`;
-    }
+    head.className = "todo-sec-head" + (open ? " open" : "");
+    head.setAttribute("aria-expanded", String(open));
+    const rel = d===addDays(t,-1) ? "어제" : d===addDays(t,1) ? "내일" : "";
+    head.innerHTML = `<span class="caret" aria-hidden="true">▸</span><b>${md(d)} (${WD[dow(d)]})</b>${d===t ? `<span class="todo-today">TODAY</span>` : rel ? `<span class="todo-rel">${rel}</span>` : ""}${rows.length ? `<span class="todo-sec-count">완료 ${doneCount(rows)}/${rows.length}</span>` : ""}`;
+    head.addEventListener("click", ()=>{
+      if(d >= t){ closedDates.has(d) ? closedDates.delete(d) : closedDates.add(d); }
+      else { openDates.has(d) ? openDates.delete(d) : openDates.add(d); }
+      render();
+    });
     sec.appendChild(head);
     if(!open) return sec;
-    const body = document.createElement("div");
-    body.className = "todo-rows";
-    rows.forEach(r=> body.appendChild(row(r)));
+    const list = document.createElement("div");
+    list.className = "todo-rows";
+    rows.forEach(r=> list.appendChild(row(r)));
+    sec.appendChild(list);
     const add = document.createElement("button");
     add.type = "button"; add.className = "todo-add";
-    add.textContent = ctx.pinned ? "+ 고정 업무 추가" : "+ 업무 추가";
-    add.addEventListener("click", ()=> addTodo(ctx));
-    body.appendChild(add);
-    sec.appendChild(body);
+    add.innerHTML = `<span aria-hidden="true">+</span> 업무 추가`;
+    add.title = `${md(d)}에 업무 추가`;
+    add.addEventListener("click", ()=> addTodo({ date:d, owner }));
+    sec.appendChild(add);
     return sec;
   }
 
@@ -281,8 +251,10 @@
   }
   const ICON = {
     hl: '<svg viewBox="0 0 16 16"><path d="M10.5 2.5l3 3-6.8 6.8-3.6.6.6-3.6z"/><path d="M2 14.5h6"/></svg>',
-    pin: '<svg viewBox="0 0 16 16"><path d="M9.5 1.8l4.7 4.7-2 .6-2.3 2.3.3 3.1-1.2 1.2-2.6-2.6-3.4 3.4M6.4 10.5L3.8 7.9 5 6.7l3.1.3 2.3-2.3z"/></svg>',
-    more: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg>'
+    pin: '<svg viewBox="0 0 16 16"><path d="M5.5 2h5l-.8 4.2 2.3 2.3H4l2.3-2.3z"/><path d="M8 8.5V14"/></svg>',
+    more: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>',
+    plus: '<svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>',
+    check: '<svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg>'
   };
 
   function row(t){
@@ -290,18 +262,27 @@
     el.className = "todo-row" + (t.highlight ? " is-hl" : "") + (t.status==="done" ? " is-done" : "");
     el.dataset.id = t.id;
 
+    // 완료 체크박스
+    const chk = document.createElement("button");
+    chk.type = "button";
+    chk.className = "todo-check" + (t.status==="done" ? " on" : "");
+    chk.setAttribute("role", "checkbox");
+    chk.setAttribute("aria-checked", String(t.status==="done"));
+    chk.title = t.status==="done" ? "완료 취소 (대기중으로)" : "완료로 표시";
+    chk.innerHTML = ICON.check;
+    chk.addEventListener("click", e=>{ e.stopPropagation(); patchTodo(t, { status: t.status==="done" ? "waiting" : "done" }).then(render); });
+
     // 부서
     const dept = document.createElement("button");
     dept.type = "button";
     dept.className = "todo-dept" + (t.dept ? " dept-"+t.dept : " empty");
-    dept.textContent = t.dept ? (DEPT_SHORT[t.dept]||t.dept) : "—";
-    dept.title = t.dept ? (BP.DEPT_LABEL[t.dept]||t.dept) : "유관부서 선택";
+    dept.textContent = t.dept ? (DEPT_SHORT[t.dept]||t.dept) : "부서";
+    dept.title = t.dept ? `${BP.DEPT_LABEL[t.dept]||t.dept} · 클릭해서 변경` : "유관부서 선택";
     dept.addEventListener("click", e=>{ e.stopPropagation(); openPop(dept, [["", "없음"], ...DEPT_ORDER.map(k=>[k, `${DEPT_SHORT[k]} · ${BP.DEPT_LABEL[k]}`])], t.dept||"", v=> patchTodo(t, { dept: v||null }).then(render)); });
 
     // 제목 (긴 제목도 줄바꿈해서 다 보이게)
     const titleWrap = document.createElement("div");
     titleWrap.className = "todo-title-wrap";
-    if(t.recurring_id){ const i = document.createElement("span"); i.className = "todo-badge recur"; i.textContent = "↻"; i.title = "반복 업무로 생성"; titleWrap.appendChild(i); }
     if(t.request_id){ const i = document.createElement("span"); i.className = "todo-badge link"; i.textContent = "⇄"; i.title = "업무 일정과 연결됨 (제목·부서·마감일·진행 상태가 함께 바뀌어요)"; titleWrap.appendChild(i); }
     const title = document.createElement("textarea");
     title.className = "todo-title"; title.rows = 1; title.value = t.title||"";
@@ -314,7 +295,6 @@
     });
     title.addEventListener("keydown", e=>{ if(e.key==="Enter" && !e.isComposing){ e.preventDefault(); title.blur(); } if(e.key==="Escape"){ title.value = t.title||""; title.blur(); } });
     title.addEventListener("blur", ()=>{ clearTimeout(titleTimers.get(t.id)); commitTitle(t, title.value, true); });
-    requestAnimationFrame(()=> autoGrow(title));
     titleWrap.appendChild(title);
 
     // 마감일
@@ -322,32 +302,33 @@
     due.type = "button";
     const overdue = t.due && t.status!=="done" && t.due < today();
     due.className = "todo-due" + (t.due ? "" : " empty") + (overdue ? " overdue" : "");
-    due.textContent = t.due ? md(t.due) : "—";
-    due.title = t.due ? `마감 ${t.due}` + (overdue ? " · 지남" : "") : "마감일 선택";
+    due.textContent = t.due ? md(t.due) : "마감";
+    due.title = t.due ? `마감 ${t.due}` + (overdue ? " · 지남" : "") + " · 클릭해서 변경" : "마감일 선택";
     due.addEventListener("click", e=>{ e.stopPropagation(); pickDate(due, t.due, v=> patchTodo(t, { due: v||null }).then(render), true); });
 
-    // 진행도
+    // 진행 상태
     const st = document.createElement("button");
     st.type = "button";
     st.className = "todo-status s-"+t.status;
     st.textContent = STATUS_LABEL[t.status]||"대기중";
-    st.title = "진행도 변경";
+    st.title = "진행 상태 변경";
     st.addEventListener("click", e=>{ e.stopPropagation(); openPop(st, STATUS, t.status, v=> patchTodo(t, { status:v }).then(render)); });
 
-    // 아이콘
+    // 아이콘: 고정 · 형광펜 · 더보기
     const icons = document.createElement("div");
     icons.className = "todo-icons";
-    const hl = iconBtn(ICON.hl, t.highlight ? "하이라이트 해제" : "중요 업무 하이라이트", ()=> patchTodo(t, { highlight: !t.highlight }).then(render));
-    hl.classList.toggle("on", !!t.highlight); hl.classList.add("hl");
     const pin = iconBtn(ICON.pin, t.pinned ? "고정 해제 (원래 날짜로 돌아가요)" : "상단에 고정", ()=> patchTodo(t, { pinned: !t.pinned }).then(render));
-    pin.classList.toggle("on", !!t.pinned); pin.classList.add("pin");
-    const more = iconBtn(ICON.more, "더보기", (e, b)=> rowMenu(b, t));
-    icons.append(hl, pin, more);
+    pin.classList.add("pin"); pin.classList.toggle("on", !!t.pinned);
+    const hl = iconBtn(ICON.hl, t.highlight ? "하이라이트 해제" : "중요 업무 하이라이트", ()=> patchTodo(t, { highlight: !t.highlight }).then(render));
+    hl.classList.add("hl"); hl.classList.toggle("on", !!t.highlight);
+    const more = iconBtn(ICON.more, "더보기 (이월·복제·삭제)", (e, b)=> rowMenu(b, t));
+    more.classList.add("more");
+    icons.append(pin, hl, more);
 
-    el.append(dept, titleWrap, due, st, icons);
+    el.append(chk, dept, titleWrap, due, st, icons);
     return el;
   }
-  function autoGrow(ta){ ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; }
+  function autoGrow(ta){ if(!ta.isConnected) return; ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; }
   async function commitTitle(t, value, final){
     const v = value.trim();
     if(final && !v && t._fresh){   // 새로 추가했다가 비워둔 행은 지움
@@ -360,35 +341,36 @@
     await patchTodo(t, { title: v });
   }
 
-  async function addTodo(ctx){
+  async function addTodo(ctx, extra){
     const t = today();
-    const row = { id:uid(), owner:ctx.owner, date: ctx.date || t, pinned: !!ctx.pinned, title:"", status:"waiting", sort:Date.now() };
-    const local = Object.assign({ _fresh:true, created_at:new Date().toISOString(), highlight:false }, row);
+    const row = Object.assign({ id:uid(), owner:ctx.owner, date: ctx.date || t, pinned: !!ctx.pinned, title:"", status:"waiting", sort:Date.now() }, extra||{});
+    const local = Object.assign({ _fresh: !row.title, created_at:new Date().toISOString(), highlight:false }, row);
     todos.push(local);
+    if(ctx.date && ctx.date < t) openDates.add(ctx.date);
     render();
-    const ta = document.querySelector(`.todo-title[data-id="${row.id}"]`);
-    if(ta) ta.focus();
+    if(!row.title){ const ta = document.querySelector(`.todo-title[data-id="${row.id}"]`); if(ta) ta.focus(); }
     const res = await saving(sb().from("todos").insert(row));
     if(res.error){ todos = todos.filter(x=>x.id!==row.id); render(); }
+    return local;
   }
 
-  /* ---------- 행 메뉴: 이월 · 반복 설정 · 삭제 ---------- */
+  /* ---------- 행 메뉴: 이월 · 복제 · 삭제 ---------- */
   function rowMenu(anchor, t){
     const items = [];
     if(!t.pinned){
       items.push(["next", "다음 날로 이동"]);
       items.push(["pick", "날짜 지정해서 이동…"]);
     }
-    items.push(["hl", t.highlight ? "하이라이트 해제" : "하이라이트"]);
-    items.push(["pin", t.pinned ? "고정 해제" : "상단에 고정"]);
-    if(t.recurring_id && rules.some(r=>r.id===t.recurring_id)) items.push(["recur", "반복 설정 수정 (이 날짜부터)"]);
+    items.push(["dup", "복제"]);
     items.push(["del", "삭제", "danger"]);
     openPop(anchor, items, null, async v=>{
       if(v==="next") await moveTo(t, addDays(t.date, 1));
       else if(v==="pick") pickDate(anchor, t.date, d=> d && moveTo(t, d));
-      else if(v==="hl") await patchTodo(t, { highlight: !t.highlight });
-      else if(v==="pin") await patchTodo(t, { pinned: !t.pinned });
-      else if(v==="recur") openRecur(t.owner, rules.find(r=>r.id===t.recurring_id), t.date);
+      else if(v==="dup"){
+        // 같은 날짜에 복사본 추가 (진행 상태는 대기중, 업무 일정 연결은 복사하지 않음)
+        await addTodo({ owner:t.owner, date:t.date, pinned:t.pinned }, { title:t.title, dept:t.dept||null, due:t.due||null, sort:(t.sort||Date.now())+0.5 });
+        BP.toast("복제했어요");
+      }
       else if(v==="del") return deleteTodo(t);
       render();
     });
@@ -400,17 +382,7 @@
     render();
     BP.toast(`'${t.title||"업무"}'를 ${md(d)}로 옮겼어요`, { label:"되돌리기", run: async ()=>{ await patchTodo(t, { date:from }); render(); } }, 7000);
   }
-  async function deleteTodo(t){
-    if(t.recurring_id && rules.some(r=>r.id===t.recurring_id && !r.paused)){
-      return openPop(document.querySelector(`.todo-row[data-id="${t.id}"] .todo-icon:last-child`) || document.body,
-        [["one","이 날짜 업무만 삭제"],["future","이 날짜부터 반복 중단","danger"]], null, async v=>{
-          if(v==="one") await softDelete(t);
-          if(v==="future") await stopRecurFrom(rules.find(r=>r.id===t.recurring_id), t.recur_date || t.date);
-          render();
-        });
-    }
-    await softDelete(t); render();
-  }
+  async function deleteTodo(t){ await softDelete(t); render(); }
   async function softDelete(t){
     const now = new Date().toISOString();
     await patchTodo(t, { deleted_at: now, request_id: null, pinned:false });   // 연결 해제 후 휴지통으로
@@ -469,158 +441,6 @@
     if(pop.hidden) return;
     if(popAnchor && popAnchor.isConnected) placePop(popAnchor); else closePop();
   }, true);
-
-  /* ---------- 반복 업무 영역 + 설정 ---------- */
-  function freqText(r){
-    if(r.freq==="daily") return "매일";
-    if(r.freq==="weekdays") return "평일";
-    if(r.freq==="weekly") return "매주 " + (r.weekdays||[]).slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(w=>WD[w]).join("·");
-    if(r.freq==="monthly") return `매월 ${r.month_day}일`;
-    return "";
-  }
-  function recurSection(owner){
-    const mine = rules.filter(r=> r.owner===owner && !(r.end_date && r.end_date < today() && r.paused));
-    const sec = document.createElement("div");
-    sec.className = "todo-sec todo-recur";
-    const open = recurOpen.has(owner);
-    const head = document.createElement("button");
-    head.type = "button";
-    head.className = "todo-sec-head" + (open ? " open" : "");
-    head.innerHTML = `<span class="caret">▸</span><b>RECURRING TASK</b><span class="todo-sec-sub">반복 업무</span><span class="todo-sec-count">${mine.length||""}</span>`;
-    head.addEventListener("click", ()=>{ open ? recurOpen.delete(owner) : recurOpen.add(owner); render(); });
-    sec.appendChild(head);
-    if(!open) return sec;
-    const body = document.createElement("div");
-    body.className = "todo-rows";
-    mine.forEach(r=>{
-      const ended = r.end_date && r.end_date < today();
-      const el = document.createElement("div");
-      el.className = "recur-row" + (r.paused ? " paused" : "") + (ended ? " ended" : "");
-      el.innerHTML = `<span class="todo-dept ${r.dept ? "dept-"+r.dept : "empty"}">${r.dept ? (DEPT_SHORT[r.dept]||"") : "—"}</span>
-        <span class="recur-title">${esc(r.title)}</span>
-        <span class="recur-freq-text">${freqText(r)}${r.due_offset ? ` · 마감 +${r.due_offset}일` : ""}${r.end_date ? ` · ~${md(r.end_date)}` : ""}${r.paused ? " · 일시 중지" : ended ? " · 종료" : ""}</span>`;
-      const icons = document.createElement("div"); icons.className = "todo-icons always";
-      icons.appendChild(iconBtn(r.paused ? "재개" : "중지", r.paused ? "반복 재개" : "반복 일시 중지", ()=> togglePause(r), "txt"));
-      icons.appendChild(iconBtn("수정", "반복 설정 수정 (오늘부터 적용)", ()=> openRecur(owner, r, today()), "txt"));
-      el.appendChild(icons);
-      body.appendChild(el);
-    });
-    const add = document.createElement("button");
-    add.type = "button"; add.className = "todo-add"; add.textContent = "+ 반복 업무 추가";
-    add.addEventListener("click", ()=> openRecur(owner, null));
-    body.appendChild(add);
-    sec.appendChild(body);
-    return sec;
-  }
-  async function togglePause(r){
-    const fields = r.paused
-      ? { paused:false, generated_until: addDays(today(), -1) }   // 중지했던 기간은 건너뛰고 오늘부터 다시 생성
-      : { paused:true };
-    Object.assign(r, fields);
-    await saving(sb().from("todo_recurring").update(fields).eq("id", r.id));
-    if(!r.paused) await generateRecurring();
-    render();
-  }
-
-  let recurEditing = null, recurFrom = null, recurFreq = "daily";
-  const recurDays = new Set();
-  function fillDeptSelect(sel){
-    sel.innerHTML = `<option value="">없음</option>` + DEPT_ORDER.map(k=>`<option value="${k}">${BP.DEPT_LABEL[k]}</option>`).join("");
-  }
-  fillDeptSelect($("recur-dept"));
-  $("recur-days").innerHTML = [1,2,3,4,5,6,0].map(w=>`<button type="button" class="recur-day" data-w="${w}">${WD[w]}</button>`).join("");
-  $("recur-days").addEventListener("click", e=>{
-    const b = e.target.closest(".recur-day"); if(!b) return;
-    const w = +b.dataset.w; recurDays.has(w) ? recurDays.delete(w) : recurDays.add(w); syncRecurUI();
-  });
-  document.querySelectorAll(".recur-freq-btn").forEach(b=> b.addEventListener("click", ()=>{ recurFreq = b.dataset.freq; syncRecurUI(); }));
-  function syncRecurUI(){
-    document.querySelectorAll(".recur-freq-btn").forEach(b=> b.classList.toggle("active", b.dataset.freq===recurFreq));
-    $("recur-days").hidden = recurFreq!=="weekly";
-    $("recur-monthday").hidden = recurFreq!=="monthly";
-    document.querySelectorAll(".recur-day").forEach(b=> b.classList.toggle("on", recurDays.has(+b.dataset.w)));
-  }
-  function openRecur(owner, r, fromDate){
-    recurEditing = r || null;
-    recurFrom = r ? (fromDate || today()) : null;
-    $("recur-modal-title").textContent = r ? "반복 업무 수정" : "반복 업무 추가";
-    $("recur-owner").value = r ? r.owner : owner;
-    $("recur-dept").value = r ? (r.dept||"") : "";
-    $("recur-title").value = r ? r.title : "";
-    recurFreq = r ? r.freq : "daily";
-    recurDays.clear(); (r ? (r.weekdays||[]) : [dow(today())]).forEach(w=> recurDays.add(w));
-    $("recur-month-day").value = r ? (r.month_day||1) : +today().slice(8,10);
-    $("recur-start").value = r ? r.start_date : today();
-    $("recur-end").value = r ? (r.end_date||"") : "";
-    $("recur-due").value = String(r ? (r.due_offset||0) : 0);
-    if(![...$("recur-due").options].some(o=>o.value===$("recur-due").value)){
-      const o = document.createElement("option"); o.value = String(r.due_offset); o.textContent = `생성일 +${r.due_offset}일`; $("recur-due").appendChild(o); $("recur-due").value = o.value;
-    }
-    $("recur-scope").hidden = !r;
-    if(r) $("recur-scope").innerHTML = `<b>${md(recurFrom)}</b>부터 생성되는 업무에 적용돼요. 이미 완료한 업무 기록은 그대로 남아요.<br><span>그 날짜 하나만 바꾸려면 리스트에서 바로 수정하세요.</span>`;
-    $("recur-owner").disabled = !!r;
-    $("recur-delete-btn").hidden = !r;
-    syncRecurUI();
-    BP.openModal("recur-modal");
-    setTimeout(()=> $("recur-title").focus(), 30);
-  }
-  $("recur-form").addEventListener("submit", async e=>{
-    e.preventDefault();
-    const title = $("recur-title").value.trim(); if(!title) return;
-    if(recurFreq==="weekly" && !recurDays.size){ BP.toast("반복할 요일을 하나 이상 골라주세요"); return; }
-    const fields = {
-      title, dept: $("recur-dept").value || null, freq: recurFreq,
-      weekdays: recurFreq==="weekly" ? [...recurDays].sort() : [],
-      month_day: recurFreq==="monthly" ? Math.min(31, Math.max(1, +$("recur-month-day").value||1)) : null,
-      start_date: $("recur-start").value || today(), end_date: $("recur-end").value || null,
-      due_offset: +$("recur-due").value || 0
-    };
-    if(fields.end_date && fields.end_date < fields.start_date){ BP.toast("종료일이 시작일보다 빠를 수 없어요"); return; }
-    if(recurEditing){
-      const r = recurEditing, from = recurFrom;
-      const startChanged = fields.start_date !== r.start_date;
-      Object.assign(r, fields);
-      if(startChanged) r.generated_until = null, fields.generated_until = null;
-      const res = await saving(sb().from("todo_recurring").update(Object.assign({ updated_at:new Date().toISOString() }, fields)).eq("id", r.id));
-      if(res.error) return;
-      // 이 날짜부터 이미 만들어진 미완료 업무에도 반영
-      const targets = todos.filter(x=> x.recurring_id===r.id && !x.deleted_at && x.status!=="done" && (x.recur_date||x.date) >= from);
-      for(const x of targets){
-        const d = x.recur_date || x.date;
-        if(!ruleMatches(r, d) || (r.end_date && d > r.end_date) || d < r.start_date){ await patchTodo(x, { deleted_at:new Date().toISOString() }); continue; }
-        await patchTodo(x, { title:r.title, dept:r.dept, due:addDays(d, r.due_offset||0) });
-      }
-    } else {
-      const row = Object.assign({ id:uid(), owner:$("recur-owner").value, paused:false, generated_until:null }, fields);
-      const res = await saving(sb().from("todo_recurring").insert(row).select().single());
-      if(res.error) return;
-      upsertLocal(rules, res.data || row);
-      recurOpen.add(row.owner);
-    }
-    BP.closeModal("recur-modal");
-    await generateRecurring();
-    render();
-  });
-  $("recur-delete-btn").addEventListener("click", async ()=>{
-    const r = recurEditing; if(!r) return;
-    if(!confirm(`'${r.title}' 반복을 종료하고 삭제할까요?\n이미 만들어진 업무 기록은 그대로 남고, 앞으로는 생성되지 않아요.`)) return;
-    BP.closeModal("recur-modal");
-    // 오늘 이후의 미완료 업무만 정리, 과거 기록은 유지
-    const future = todos.filter(x=> x.recurring_id===r.id && !x.deleted_at && x.status!=="done" && (x.recur_date||x.date) > today());
-    for(const x of future) await patchTodo(x, { deleted_at:new Date().toISOString() });
-    rules = rules.filter(x=>x.id!==r.id);
-    await saving(sb().from("todo_recurring").delete().eq("id", r.id));
-    render();
-  });
-  async function stopRecurFrom(r, d){
-    if(!r) return;
-    const end = addDays(d, -1);
-    Object.assign(r, { end_date: end });
-    await saving(sb().from("todo_recurring").update({ end_date:end }).eq("id", r.id));
-    const targets = todos.filter(x=> x.recurring_id===r.id && !x.deleted_at && x.status!=="done" && (x.recur_date||x.date) >= d);
-    for(const x of targets) await patchTodo(x, { deleted_at:new Date().toISOString(), pinned:false });
-    BP.toast(`${md(d)}부터 반복을 중단했어요`);
-  }
 
   /* ---------- 업무 일정 가져오기 ---------- */
   let importOwner = null;
@@ -717,11 +537,14 @@
     if(!(await loadAll())){ started = false; return; }
     render();
     subscribe();
-    await generateRecurring();
-    // 날짜가 바뀌면(자정) 반복 업무 생성 + 오늘 섹션 갱신
-    setInterval(()=>{ const t = today(); if(t!==lastDay){ lastDay = t; generateRecurring().then(render); } }, 60000);
-    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ const t = today(); if(t!==lastDay){ lastDay = t; generateRecurring().then(render); } } });
+    // 날짜가 바뀌면(자정) 오늘 섹션 갱신
+    setInterval(()=>{ const t = today(); if(t!==lastDay){ lastDay = t; render(); } }, 60000);
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ const t = today(); if(t!==lastDay){ lastDay = t; render(); } } });
   }
   BP.onReady(start);
-  document.addEventListener("bp:tab", e=>{ if(e.detail==="todo"){ if(!started) BP.onReady(start); render(); } });
+  document.body.dataset.tab = (document.querySelector(".tab-btn.active")||{dataset:{}}).dataset.tab || "work";
+  document.addEventListener("bp:tab", e=>{
+    document.body.dataset.tab = e.detail;
+    if(e.detail==="todo"){ if(!started) BP.onReady(start); render(); }
+  });
 })();

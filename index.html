@@ -139,13 +139,14 @@
         <button type="button" class="todo-range-btn" data-range="week">이번 주</button>
         <button type="button" class="todo-range-btn" data-range="all">전체</button>
       </div>
+      <span class="todo-range-label" id="todo-range-label"></span>
       <span class="todo-save" id="todo-save" aria-live="polite"></span>
       <div class="todo-toolbar-right">
         <button type="button" class="todo-tool-btn" id="todo-trash-btn" title="삭제한 업무 (7일 보관)">휴지통</button>
         <div class="todo-layout" role="group" aria-label="배열 방식">
-          <button type="button" class="todo-layout-btn" data-layout="mixed" title="혼합형: 지민 | 유나 / 하단 수진"><svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="6" height="6" rx="1"/><rect x="8.5" y="1.5" width="6" height="6" rx="1"/><rect x="1.5" y="8.5" width="13" height="6" rx="1"/></svg></button>
-          <button type="button" class="todo-layout-btn" data-layout="row" title="가로 3열: 수진 | 지민 | 유나"><svg viewBox="0 0 16 16"><rect x="1" y="1.5" width="4" height="13" rx="1"/><rect x="6" y="1.5" width="4" height="13" rx="1"/><rect x="11" y="1.5" width="4" height="13" rx="1"/></svg></button>
-          <button type="button" class="todo-layout-btn" data-layout="col" title="세로 3열: 수진 → 지민 → 유나"><svg viewBox="0 0 16 16"><rect x="1.5" y="1" width="13" height="4" rx="1"/><rect x="1.5" y="6" width="13" height="4" rx="1"/><rect x="1.5" y="11" width="13" height="4" rx="1"/></svg></button>
+          <button type="button" class="todo-layout-btn" data-layout="mixed" title="혼합형 (지민 | 유나 / 하단 수진)" aria-label="혼합형"><svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="6" height="6" rx="1"/><rect x="8.5" y="1.5" width="6" height="6" rx="1"/><rect x="1.5" y="8.5" width="13" height="6" rx="1"/></svg></button>
+          <button type="button" class="todo-layout-btn" data-layout="row" title="가로형 (수진 | 지민 | 유나)" aria-label="가로형"><svg viewBox="0 0 16 16"><rect x="1" y="1.5" width="4" height="13" rx="1"/><rect x="6" y="1.5" width="4" height="13" rx="1"/><rect x="11" y="1.5" width="4" height="13" rx="1"/></svg></button>
+          <button type="button" class="todo-layout-btn" data-layout="col" title="세로형 (수진 → 지민 → 유나)" aria-label="세로형"><svg viewBox="0 0 16 16"><rect x="1.5" y="1" width="13" height="4" rx="1"/><rect x="1.5" y="6" width="13" height="4" rx="1"/><rect x="1.5" y="11" width="13" height="4" rx="1"/></svg></button>
         </div>
       </div>
     </div>
@@ -347,47 +348,6 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="modal-cancel" data-close="memo-modal">취소</button>
-        <button type="submit" class="primary-btn">저장</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- ===== 반복 업무 설정 ===== -->
-<div class="modal-overlay" id="recur-modal">
-  <div class="modal-box">
-    <div class="modal-head">
-      <h2 id="recur-modal-title">반복 업무</h2>
-      <button type="button" class="modal-close" data-close="recur-modal">✕</button>
-    </div>
-    <form id="recur-form">
-      <div class="recur-scope" id="recur-scope" hidden></div>
-      <div class="modal-row">
-        <div class="modal-field"><label for="recur-owner">담당자</label>
-          <select id="recur-owner"><option value="수진">수진</option><option value="지민">지민</option><option value="유나">유나</option></select></div>
-        <div class="modal-field"><label for="recur-dept">유관부서</label><select id="recur-dept"></select></div>
-      </div>
-      <div class="modal-field"><label for="recur-title">업무 제목</label><input type="text" id="recur-title" required></div>
-      <div class="modal-field">
-        <label>반복 주기</label>
-        <div class="recur-freq" role="group" aria-label="반복 주기">
-          <button type="button" class="recur-freq-btn" data-freq="daily">매일</button>
-          <button type="button" class="recur-freq-btn" data-freq="weekdays">평일만</button>
-          <button type="button" class="recur-freq-btn" data-freq="weekly">매주 요일</button>
-          <button type="button" class="recur-freq-btn" data-freq="monthly">매월 날짜</button>
-        </div>
-        <div class="recur-days" id="recur-days" hidden></div>
-        <div class="recur-monthday" id="recur-monthday" hidden><label for="recur-month-day">매월</label><input type="number" id="recur-month-day" min="1" max="31" value="1"><span>일 <small>(그 달에 없는 날짜면 말일)</small></span></div>
-      </div>
-      <div class="modal-row">
-        <div class="modal-field"><label for="recur-start">반복 시작일</label><input type="date" id="recur-start" required></div>
-        <div class="modal-field"><label for="recur-end">반복 종료일 <span class="label-sub">비우면 계속 반복</span></label><input type="date" id="recur-end"></div>
-      </div>
-      <div class="modal-field"><label for="recur-due">마감일</label>
-        <select id="recur-due"><option value="0">생성일 당일</option><option value="1">생성일 +1일</option><option value="2">생성일 +2일</option><option value="3">생성일 +3일</option><option value="5">생성일 +5일</option><option value="7">생성일 +7일</option></select></div>
-      <div class="modal-footer">
-        <button type="button" class="detail-delete-link" id="recur-delete-btn" hidden>반복 종료 및 삭제</button>
-        <button type="button" class="modal-cancel" data-close="recur-modal">취소</button>
         <button type="submit" class="primary-btn">저장</button>
       </div>
     </form>
