@@ -1,148 +1,167 @@
-/* Branding Planner — 투두 리스트 */
+/* Branding Planner — 투두 리스트 (미니멀 · 텍스트 중심) */
+#tab-todo{--t-ink:#292929;--t-sub:#888888;--t-faint:#b8b8b8;--t-line:#E8E8E8;--t-hover:#F7F7F7;--t-hl:#FFF4C2;
+  --t-wait:#b3b3b3;--t-prog:#6f8fae;--t-done:#6f9a7c}
 
 /* 투두 탭에서는 상단 타이틀 영역을 줄여 업무를 한 화면에 더 많이 */
 body[data-tab="todo"] .top{min-height:0;padding:12px 18px;margin-bottom:12px;align-items:center}
 body[data-tab="todo"] .brand-title{font-size:1.3rem}
 
-/* ---------- 툴바 ---------- */
-.todo-toolbar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:9px 12px;margin-bottom:12px;
-  border:1px solid var(--line);border-radius:12px;box-shadow:var(--card-shadow);background:var(--surface)}
-.todo-range,.todo-layout{display:inline-flex;padding:3px;border-radius:9px;background:#eef3f6;gap:2px}
-.todo-range-btn{padding:5px 13px;border:0;border-radius:7px;background:none;color:var(--ink-soft);font-size:13px;font-weight:650;cursor:pointer}
-.todo-range-btn.active{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(38,49,59,.14)}
-.todo-range-label{font-size:13px;font-weight:650;color:var(--ink)}
-.todo-layout-btn{display:grid;place-items:center;width:32px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:#8a98a4;cursor:pointer}
+/* ---------- 툴바: 배경·테두리 없이 ---------- */
+.todo-toolbar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:0 2px;margin-bottom:12px}
+.todo-range,.todo-layout{display:inline-flex;gap:2px}
+.todo-range-btn{padding:5px 10px;border:0;border-radius:6px;background:none;color:var(--t-sub);font-size:13px;font-weight:600;cursor:pointer}
+.todo-range-btn:hover{color:var(--t-ink);background:var(--t-hover)}
+.todo-range-btn.active{color:var(--t-ink);background:#EFEFEF}
+.todo-range-label{font-size:13px;font-weight:600;color:var(--t-ink)}
+.todo-layout-btn{display:grid;place-items:center;width:30px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--t-faint);cursor:pointer}
 .todo-layout-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4}
-.todo-layout-btn:hover{color:var(--accent)}
-.todo-layout-btn.active{background:var(--accent);color:#fff}
-.todo-toolbar-right{display:flex;align-items:center;gap:8px;margin-left:auto}
-.todo-tool-btn{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:#f8fafb;color:var(--ink-soft);font-size:12.5px;font-weight:600;cursor:pointer}
-.todo-tool-btn:hover{border-color:#b9cedd;color:var(--accent)}
-.todo-save{font-size:12px;color:var(--ink-faint);min-height:1em}
-.todo-save.is-saving{color:var(--ink-soft)}
-.todo-save.is-saved{color:#2f8a4a}
+.todo-layout-btn:hover{color:var(--t-ink);background:var(--t-hover)}
+.todo-layout-btn.active{color:var(--t-ink);background:#EFEFEF}
+.todo-toolbar-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.todo-tool-btn{padding:5px 8px;border:0;border-radius:6px;background:none;color:var(--t-sub);font-size:13px;font-weight:600;cursor:pointer}
+.todo-tool-btn:hover{color:var(--t-ink);background:var(--t-hover)}
+.todo-save{font-size:12px;color:var(--t-faint);min-height:1em}
+.todo-save.is-saving{color:var(--t-sub)}
+.todo-save.is-saved{color:var(--t-done)}
 .todo-save.is-error{color:#c92a2a;font-weight:650}
 
-/* ---------- 보드 레이아웃: 혼합형(기본) / 가로형 / 세로형 ---------- */
-.todo-board{display:grid;gap:14px;align-items:start}
+/* ---------- 보드: 하나의 흰 페이지 안에 얇은 선으로 나뉜 섹션 ---------- */
+/* gap 1px + 선 색 배경 = 담당자 영역 사이 얇은 구분선 */
+.todo-board{display:grid;gap:1px;align-items:stretch;background:var(--t-line);border:1px solid var(--t-line);border-radius:10px;overflow:hidden}
 .todo-board[data-layout="mixed"]{grid-template-columns:1fr 1fr;grid-template-areas:"jimin yuna" "sujin sujin"}
 .todo-board[data-layout="row"]{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"sujin jimin yuna"}
 .todo-board[data-layout="col"]{grid-template-columns:1fr;grid-template-areas:"sujin" "jimin" "yuna"}
 .todo-panel[data-owner="sujin"]{grid-area:sujin}
 .todo-panel[data-owner="jimin"]{grid-area:jimin}
 .todo-panel[data-owner="yuna"]{grid-area:yuna}
-.todo-loading{padding:40px;text-align:center;color:var(--ink-faint);font-size:14px;grid-column:1/-1}
+.todo-loading{padding:40px;text-align:center;color:var(--t-sub);font-size:14px;grid-column:1/-1;background:#fff}
 
 /* ---------- 담당자 영역 ---------- */
-.todo-panel{min-width:0;background:var(--surface);border:1px solid #d6e0e7;border-radius:12px;box-shadow:var(--card-shadow);overflow:hidden;container-type:inline-size}
-.todo-panel-head{display:flex;align-items:center;gap:14px;padding:11px 14px;background:#eaf1f6;border-bottom:1px solid #d6e0e7}
-.todo-panel-head h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;color:var(--ink);flex:none}
-.tp-progress{display:flex;flex-direction:column;gap:4px;min-width:110px;max-width:180px;flex:1}
-.tp-progress-text{font-size:12px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
-.tp-progress-text b{color:var(--accent);font-weight:750}
-.tp-bar{height:4px;border-radius:4px;background:#d3dee6;overflow:hidden}
-.tp-bar i{display:block;height:100%;border-radius:4px;background:#4f86a8;transition:width .25s}
-.todo-import-btn{margin-left:auto;flex:none;padding:6px 11px;border:1px solid #c7d8e3;border-radius:8px;background:#fff;color:var(--accent);font-size:12.5px;font-weight:650;cursor:pointer;white-space:nowrap}
-.todo-import-btn:hover{border-color:#9fc0d4;background:#f8fbfd}
-.todo-panel-body{padding:4px 12px 10px}
+.todo-panel{min-width:0;background:#fff;padding:18px 22px 20px;container-type:inline-size;color:var(--t-ink)}
+.todo-panel-head{display:flex;align-items:baseline;gap:10px;padding:0 0 8px}
+.todo-panel-head h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em;color:var(--t-ink)}
+.tp-count{font-size:12px;color:var(--t-sub);font-variant-numeric:tabular-nums}
+.todo-import-btn{margin-left:auto;padding:3px 6px;border:0;border-radius:5px;background:none;color:var(--t-sub);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.todo-import-btn:hover{color:var(--t-ink);background:var(--t-hover)}
+.todo-panel-body{padding:0}
 
-/* ---------- 행 (부서 / 업무 / 마감 / 진행) ---------- */
-/* 제목 칸을 우선 확보하되, 넓은 영역에서도 마감·진행이 너무 멀리 떨어지지 않게 제목 칸 최대 폭 제한 */
-.todo-cols,.todo-row{display:grid;grid-template-columns:24px 50px minmax(0,1fr) 54px 64px 76px;column-gap:8px;align-items:center}
-@container (min-width:760px){
-  .todo-cols,.todo-row{grid-template-columns:24px 54px minmax(0,600px) 58px 66px 76px;justify-content:start}
-}
-.todo-cols{padding:6px 6px 6px;font-size:11.5px;font-weight:650;color:var(--ink-faint);border-bottom:1px solid var(--line)}
-.todo-row{min-height:40px;padding:3px 6px;border-bottom:1px solid #edf1f4;border-radius:0}
-.todo-row:last-child{border-bottom:0}
-.todo-row:hover{background:#f6f9fb}
-.todo-row.is-hl,.todo-row.is-hl:hover{background:#fff3b8}
+/* ---------- 업무 행: 체크 | 부서 | 업무 제목 | 마감 | 진행 | 아이콘 ---------- */
+/* 제목 칸이 남는 폭을 모두 쓰고, 나머지 칸은 필요한 최소 폭 (아이콘 칸은 숨겨져도 자리를 유지) */
+.todo-row,.todo-addrow{display:grid;grid-template-columns:20px 62px minmax(0,1fr) 52px 68px 78px;column-gap:10px;align-items:center}
+.todo-row{min-height:38px;padding:1px 4px;border-bottom:1px solid var(--t-line)}
+.todo-row:hover{background:var(--t-hover)}
+.todo-row.is-hl,.todo-row.is-hl:hover{background:var(--t-hl)}
 
-.todo-check{display:grid;place-items:center;width:18px;height:18px;padding:0;border:1.5px solid #b6c4cf;border-radius:5px;background:#fff;color:transparent;cursor:pointer}
-.todo-check svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.todo-check:hover{border-color:#6f97b0}
-.todo-check.on{background:#3f9a5c;border-color:#3f9a5c;color:#fff}
+.todo-check{display:grid;place-items:center;width:16px;height:16px;padding:0;border:1.5px solid #c4c4c4;border-radius:4px;background:#fff;color:transparent;cursor:pointer}
+.todo-check svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.todo-check:hover{border-color:#8c8c8c}
+.todo-check.on{background:var(--t-done);border-color:var(--t-done);color:#fff}
 
 .todo-title-wrap{display:flex;align-items:flex-start;gap:4px;min-width:0}
-.todo-title{flex:1;min-width:0;width:100%;min-height:0;height:28px;border:0;background:transparent;padding:5px 3px;font:inherit;font-size:14px;line-height:1.45;color:var(--ink);resize:none;overflow:hidden;border-radius:5px;box-shadow:none;display:block}
-.todo-title:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 1px #9fc0d4}
-.todo-row.is-done .todo-title{text-decoration:line-through;color:#9aa6b0}
-.todo-badge{flex:none;font-size:12px;line-height:1;padding:7px 1px 0;color:var(--ink-faint);cursor:default}
-.todo-badge.link{color:#4f7d99}
+.todo-title{flex:1;min-width:0;width:100%;min-height:0;height:28px;border:0;background:transparent;padding:5px 2px;font:inherit;font-size:14px;line-height:1.45;color:var(--t-ink);resize:none;overflow:hidden;border-radius:4px;box-shadow:none;display:block}
+.todo-title:focus{outline:none;background:#fff;box-shadow:inset 0 0 0 1px #d2d2d2}
+.todo-row.is-done .todo-title{text-decoration:line-through;color:#a8a8a8}
+.todo-badge{flex:none;font-size:12px;line-height:1;padding:7px 1px 0;color:var(--t-faint);cursor:default}
 
-.todo-dept,.todo-due,.todo-status{border:0;background:none;font:inherit;font-size:12px;cursor:pointer;border-radius:6px;white-space:nowrap}
-.todo-dept{font-weight:700;padding:4px 4px;text-align:left;color:var(--ink-soft)}
-.todo-dept.empty,.todo-due.empty{color:#c2cbd2;font-weight:500}
-.todo-dept.dept-etc{color:var(--part-brand)}
-.todo-dept.dept-mkt{color:var(--part-mkt)}
-.todo-dept.dept-md{color:var(--part-online)}
-.todo-dept.dept-offline{color:var(--part-offline)}
-.todo-dept.dept-plan{color:var(--part-plan)}
-.todo-dept.dept-global{color:var(--accent-global)}
-.todo-dept.dept-cs{color:#868e96}
-.todo-due{padding:4px 4px;color:var(--ink-soft);font-variant-numeric:tabular-nums;text-align:left}
-.todo-due.overdue{color:#c92a2a;font-weight:650}
-.todo-status{font-weight:650;padding:4px 0;text-align:center;border:1px solid transparent}
-.todo-status.s-waiting{color:#5e6b76;background:#eef1f4}
-.todo-status.s-progress{color:#1f6aa5;background:#e3effa}
-.todo-status.s-done{color:#2f7d46;background:#e3f3e7}
-.todo-dept:hover,.todo-due:hover{background:#eef3f6}
-.todo-status:hover{border-color:#c6d4de}
-.todo-row.is-done .todo-dept,.todo-row.is-done .todo-due{opacity:.6}
+.todo-dept,.todo-due,.todo-status{border:0;background:none;font:inherit;font-size:12px;cursor:pointer;border-radius:4px;white-space:nowrap;padding:4px 2px;text-align:left;color:var(--t-sub)}
+.todo-dept{font-weight:600;letter-spacing:.01em}
+.todo-due{font-variant-numeric:tabular-nums}
+.todo-due.overdue{color:#c0504d}
+/* 비어 있는 부서·마감은 평소엔 숨기고, 행에 마우스를 올렸을 때만 흐리게 */
+.todo-dept.empty,.todo-due.empty{color:transparent;font-weight:400}
+.todo-row:hover .todo-dept.empty,.todo-row:hover .todo-due.empty,.todo-row:focus-within .todo-dept.empty,.todo-row:focus-within .todo-due.empty{color:#c8c8c8}
+.todo-dept:hover,.todo-due:hover,.todo-status:hover{color:var(--t-ink);background:rgba(0,0,0,.04)}
+.todo-status{display:inline-flex;align-items:center;gap:6px;justify-self:start;color:#6b6b6b}
+.todo-status .dot{width:7px;height:7px;border-radius:50%;background:var(--t-wait);flex:none}
+.todo-status.s-progress .dot{background:var(--t-prog)}
+.todo-status.s-done .dot{background:var(--t-done)}
+.todo-row.is-done .todo-dept,.todo-row.is-done .todo-due,.todo-row.is-done .todo-status{color:#ababab}
+.todo-row .todo-dept.empty,.todo-row .todo-due.empty{color:transparent}
+.todo-row:hover .todo-dept.empty,.todo-row:hover .todo-due.empty,.todo-row:focus-within .todo-dept.empty,.todo-row:focus-within .todo-due.empty{color:#c8c8c8}
 
+/* 아이콘: 평소 숨김 → 행에 마우스·키보드 포커스가 오면 표시. 고정·형광펜이 켜진 경우는 항상 표시 */
 .todo-icons{display:flex;justify-content:flex-end;gap:2px}
-.todo-icon{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;background:none;color:#a9b5be;cursor:pointer;padding:0;opacity:.55;transition:opacity .12s}
+.todo-icon{display:grid;place-items:center;width:24px;height:24px;border:0;border-radius:5px;background:none;color:#9a9a9a;cursor:pointer;padding:0;visibility:hidden}
 .todo-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.todo-row:hover .todo-icon,.todo-row:focus-within .todo-icon{opacity:1}
-.todo-icon:hover{background:#e9f0f5;color:var(--accent)}
-.todo-icon.on{opacity:1}
-.todo-icon.pin.on{color:var(--accent)}
-.todo-icon.hl.on{color:#c39200}
+.todo-row:hover .todo-icon,.todo-row:focus-within .todo-icon,.todo-icon.on,.todo-icon:focus-visible{visibility:visible}
+.todo-icon:hover{background:rgba(0,0,0,.05);color:var(--t-ink)}
+.todo-icon.pin.on{color:var(--t-ink)}
+.todo-icon.hl.on{color:#b88a00}
+/* 터치 화면: 마우스를 올릴 수 없으니 아이콘을 늘 흐리게 표시 */
+@media (hover:none){
+  .todo-icon{visibility:visible;color:#c4c4c4}
+  .todo-icon.pin.on{color:var(--t-ink)}
+  .todo-icon.hl.on{color:#b88a00}
+}
 
-/* ---------- 📌 고정 업무 ---------- */
-.todo-sec.is-pinned{margin:8px -4px 6px;padding:2px 4px 2px;background:#f3f6f9;border:1px solid #e3eaef;border-radius:9px}
-.todo-sec.is-pinned .todo-row{border-bottom-color:#e5ebf0}
-.todo-sec.is-pinned .todo-row:hover{background:#eaf0f5}
-.todo-sec.is-pinned .todo-row.is-hl{background:#fff3b8}
-.todo-sec.is-pinned .todo-sec-head{padding:6px 4px 4px}
-.todo-sec.is-pinned.is-empty .todo-sec-head{padding:5px 4px}
-.todo-sec-empty{font-size:12px;color:var(--ink-faint)}
-.todo-pin-add{margin-left:auto;opacity:1;color:var(--ink-soft);border:1px solid #d6e0e7;background:#fff;width:24px;height:24px}
-.todo-pin-add:hover{color:var(--accent);border-color:#9fc0d4}
+/* ---------- 한 줄 입력 행 (기존 행과 같은 칸 위치) ---------- */
+.todo-addrow{min-height:38px;padding:1px 4px;border-bottom:1px solid #cfcfcf}
+.todo-add-mark{display:grid;place-items:center;width:16px;height:16px;color:var(--t-faint)}
+.todo-add-mark svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.todo-add-dept,.todo-add-status,.todo-add-due,.todo-add-title{height:28px;margin:0;font:inherit;border:0;border-radius:4px;background:transparent;box-shadow:none;min-height:0;color:var(--t-ink)}
+.todo-add-dept,.todo-add-status{width:100%;padding:0 2px;font-size:12px;cursor:pointer;appearance:none;-webkit-appearance:none}
+.todo-add-dept{font-weight:600;color:var(--t-sub)}
+.todo-add-dept.empty{color:var(--t-faint);font-weight:400}
+.todo-add-title{width:100%;min-width:0;padding:0 2px;font-size:14px}
+.todo-add-title::placeholder{color:var(--t-faint)}
+.todo-add-due{width:100%;padding:0 2px;font-size:12px;color:var(--t-sub);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:left}
+.todo-add-due.empty{color:var(--t-faint)}
+.todo-add-status{padding-left:15px;color:#6b6b6b;background:no-repeat 2px 50%/7px 7px radial-gradient(circle,var(--t-wait) 3.2px,transparent 3.6px)}
+.todo-add-status.s-progress{background-image:radial-gradient(circle,var(--t-prog) 3.2px,transparent 3.6px)}
+.todo-add-status.s-done{background-image:radial-gradient(circle,var(--t-done) 3.2px,transparent 3.6px)}
+.todo-add-dept:hover,.todo-add-status:hover,.todo-add-due:hover{background-color:rgba(0,0,0,.04)}
+.todo-add-dept:focus-visible,.todo-add-status:focus-visible,.todo-add-due:focus-visible{outline:none;background-color:rgba(0,0,0,.05)}
+.todo-add-title:focus{outline:none}
+.todo-addrow .todo-icons{gap:2px;justify-content:flex-start}
+.todo-addrow .todo-icon{visibility:visible}
+.todo-add-ok{color:var(--t-ink)}
+.todo-add-ok svg{stroke-width:1.9}
+.todo-add-ok:disabled{color:#cfcfcf;cursor:not-allowed;background:none}
+.todo-add-cancel{color:var(--t-faint)}
 
-/* ---------- 날짜별 영역 ---------- */
-.todo-sec{margin-top:4px}
-.todo-sec-head{display:flex;align-items:center;gap:7px;width:100%;padding:9px 4px 7px;border:0;background:none;color:var(--ink-soft);font-size:14px;text-align:left;cursor:pointer}
-.todo-sec-head b{font-weight:650;color:var(--ink);font-size:14px}
+/* ---------- 섹션 제목: 📌 고정 업무 / 날짜 ---------- */
+.todo-sec{margin-top:14px}
+.todo-sec-head{display:flex;align-items:center;gap:6px;width:100%;padding:4px 2px 6px;border:0;background:none;color:var(--t-ink);font-size:13px;text-align:left;cursor:pointer}
+.todo-sec-head b{font-weight:600;font-size:13px}
 .todo-sec-head.static{cursor:default}
-.todo-sec-head .caret{display:inline-block;width:10px;font-size:10px;color:var(--ink-faint);transition:transform .12s}
+.todo-sec-head .caret{display:inline-block;width:10px;font-size:9px;color:var(--t-faint);transition:transform .12s}
 .todo-sec-head.open .caret{transform:rotate(90deg)}
-.todo-sec:not(.is-pinned) > .todo-sec-head{border-bottom:1px solid var(--line-strong)}
-.todo-sec.is-past:not(:has(.open)) > .todo-sec-head{border-bottom-color:#e6ecf0}
-.todo-sec.is-past > .todo-sec-head b{color:var(--ink-soft)}
-.todo-today{font-size:10.5px;font-weight:750;letter-spacing:.04em;color:#fff;background:var(--accent);padding:2px 6px;border-radius:5px}
-.todo-rel{font-size:11.5px;color:var(--ink-faint)}
-.todo-sec-count{margin-left:6px;font-size:12px;color:var(--ink-faint);font-variant-numeric:tabular-nums}
-.todo-sec.is-pinned .todo-sec-count{margin-left:4px}
-.todo-rows{padding:0}
-.todo-add{display:inline-flex;align-items:center;gap:5px;margin:7px 0 4px 4px;padding:5px 12px;border:1px dashed #c3d2dc;border-radius:8px;background:#fafcfd;color:var(--ink-soft);font-size:12.5px;font-weight:600;cursor:pointer}
-.todo-add span{font-size:14px;line-height:1;color:var(--accent)}
-.todo-add:hover{border-style:solid;border-color:#9fc0d4;color:var(--accent);background:#f3f8fb}
-.todo-older{display:block;width:100%;margin-top:8px;padding:7px;border:1px dashed var(--line);border-radius:8px;background:none;color:var(--ink-faint);font-size:12.5px;cursor:pointer}
-.todo-older:hover{color:var(--accent);border-color:#b9cedd}
+.todo-sec-head:not(.static):hover b{color:#000}
+.todo-sec.is-past > .todo-sec-head b{color:var(--t-sub);font-weight:500}
+.todo-sec .todo-rows{border-top:1px solid var(--t-line)}
+.todo-sec.is-pinned{margin-top:4px;padding-bottom:14px;border-bottom:1px solid var(--t-line)}
+.todo-sec.is-pinned .todo-rows{border-top:1px solid var(--t-line)}
+.todo-sec.is-pinned .todo-row:last-child{border-bottom:0}
+.todo-sec.is-pinned.is-empty{padding-bottom:6px}
+.todo-pin-add{margin-left:auto;visibility:visible;color:var(--t-faint)}
+.todo-add{display:inline-flex;align-items:center;gap:6px;margin:2px 0 0;padding:6px 4px;border:0;border-radius:4px;background:none;color:var(--t-faint);font-size:12.5px;cursor:pointer}
+.todo-add span{display:inline-grid;place-items:center;width:16px;font-size:15px;line-height:1}
+.todo-add:hover{color:var(--t-ink);background:var(--t-hover)}
+.todo-older{display:block;margin-top:12px;padding:4px 2px;border:0;background:none;color:var(--t-sub);font-size:12.5px;cursor:pointer}
+.todo-older:hover{color:var(--t-ink);text-decoration:underline}
 
-/* ---------- 좁은 영역: 제목은 첫 줄, 부서·마감·진행은 둘째 줄 ---------- */
-@container (max-width:470px){
-  .todo-cols{display:none}
-  .todo-row{grid-template-columns:24px auto auto auto minmax(0,1fr) auto;
-    grid-template-areas:"chk title title title title icons" ". dept due status . .";row-gap:2px;padding:6px 4px}
-  .todo-row .todo-check{grid-area:chk;align-self:start;margin-top:5px}
+/* ---------- 아주 넓은 영역(수진 전체 폭 등): 업무를 두 단으로 나눠 흐르게 ----------
+   제목과 마감일 사이가 지나치게 벌어지지 않으면서 오른쪽이 비지 않도록. 순서는 왼쪽 단 위→아래, 다음 오른쪽 단 */
+@container (min-width:1000px){
+  .todo-sec .todo-rows{columns:2;column-gap:44px;column-rule:1px solid transparent}
+  .todo-sec .todo-rows .todo-row{break-inside:avoid}
+  .todo-sec.is-pinned .todo-row:last-child{border-bottom:1px solid var(--t-line)}
+  .todo-addrow{width:calc((100% - 44px) / 2)}   /* 입력 행도 한 단 너비로 → 기존 행과 칸 위치 동일 */
+}
+
+/* ---------- 좁은 영역: 제목 첫 줄, 부서·마감·진행 둘째 줄 (정보가 잘리지 않게) ---------- */
+@container (max-width:440px){
+  .todo-row{grid-template-columns:20px auto auto auto minmax(0,1fr) auto;
+    grid-template-areas:"chk title title title title icons" ". dept due status . .";column-gap:8px;row-gap:0;padding:5px 2px}
+  .todo-row .todo-check{grid-area:chk;align-self:start;margin-top:6px}
   .todo-row .todo-title-wrap{grid-area:title}
   .todo-row .todo-icons{grid-area:icons;align-self:start}
   .todo-row .todo-dept{grid-area:dept}
   .todo-row .todo-due{grid-area:due}
-  .todo-row .todo-status{grid-area:status;padding:3px 10px}
-  .todo-panel-head{flex-wrap:wrap;gap:8px 12px}
+  .todo-row .todo-status{grid-area:status}
+  .todo-row .todo-dept.empty,.todo-row .todo-due.empty{display:none}
+  .todo-addrow{grid-template-columns:56px minmax(0,1fr) 42px 62px auto;column-gap:4px;padding:1px 2px}
+  .todo-add-mark{display:none}
 }
 
 /* 공용 팝업 */
@@ -183,10 +202,8 @@ body[data-tab="todo"] .brand-title{font-size:1.3rem}
   .todo-board[data-layout]{grid-template-columns:1fr;grid-template-areas:"sujin" "jimin" "yuna"}
 }
 @media (max-width:760px){
-  .todo-toolbar{padding:8px 9px;gap:8px;margin-bottom:8px}
+  .todo-toolbar{gap:6px 10px;margin-bottom:8px}
   .todo-layout{display:none}
   .todo-range-label{order:3;width:100%;font-size:12.5px}
-  .todo-panel-body{padding:2px 8px 8px}
-  .todo-icon{opacity:1}
-  .todo-icons .todo-icon.pin:not(.on),.todo-icons .todo-icon.hl:not(.on){display:none}
+  .todo-panel{padding:14px 12px 16px}
 }

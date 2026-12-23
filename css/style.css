@@ -988,3 +988,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   .work-toolbar-right .primary-btn{padding:6px 10px;font-size:12px;white-space:nowrap}
   #open-schedule-modal{display:none}
 }
+
+/* ONLINE 부서 (투두 리스트와 연동되는 항목) — 온라인 MD와 같은 색 */
+.request-tag.dept-online{ border-left-color:var(--part-online); color:var(--part-online); }
+.dept-online{ background:var(--part-online-bg); color:var(--part-online); }
+.dept-dot.dept-online{ background:var(--part-online); }

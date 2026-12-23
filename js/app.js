@@ -7,7 +7,7 @@
   let publicPlanner;
   let plannerReady = false;
 
-  const DEPT_LABEL = { md:"온라인 MD", offline:"오프라인 MD", mkt:"마케팅", plan:"상품기획", global:"글로벌", etc:"브랜딩", cs:"CS" };
+  const DEPT_LABEL = { md:"온라인 MD", online:"ONLINE", offline:"오프라인 MD", mkt:"마케팅", plan:"상품기획", global:"글로벌", etc:"브랜딩", cs:"CS" };
   const PRIORITY_LABEL = { high:"높음", mid:"보통", low:"낮음" };
   const STATUS_LABEL = { waiting:"대기중", progress:"진행중", done:"완료" };
   const TEAM = ["수진","지민","유나"];

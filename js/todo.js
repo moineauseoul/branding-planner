@@ -9,8 +9,11 @@
   const OWNER_KEY = { "수진":"sujin", "지민":"jimin", "유나":"yuna" };
   const STATUS = [["waiting","대기중"],["progress","진행중"],["done","완료"]];
   const STATUS_LABEL = Object.fromEntries(STATUS);
-  const DEPT_SHORT = { etc:"BR", mkt:"MKT", md:"MD", offline:"OFF", plan:"PLAN", global:"GLB", cs:"CS" };
-  const DEPT_ORDER = ["etc","mkt","md","offline","plan","global","cs"];
+  // 투두에서 고를 수 있는 유관부서 (MD는 목록에서 빠졌지만, 기존에 MD로 저장된 업무는 그대로 MD로 보여요)
+  const DEPT_SHORT = { etc:"BR", mkt:"MKT", online:"ONLINE", offline:"OFFLINE", md:"MD", plan:"PLAN", global:"GLB", cs:"CS" };
+  const DEPT_NAME  = { etc:"브랜딩", mkt:"마케팅", online:"온라인", offline:"오프라인", md:"온라인 MD (이전 항목)", plan:"상품기획", global:"글로벌", cs:"CS" };
+  const DEPT_ORDER = ["etc","mkt","online","offline","plan","global","cs"];
+  const deptOption = k => (k==="online"||k==="offline"||DEPT_SHORT[k]===DEPT_NAME[k]) ? DEPT_SHORT[k] : `${DEPT_SHORT[k]} · ${DEPT_NAME[k]}`;
   const WD = ["일","월","화","수","목","금","토"];
   const TRASH_DAYS = 7;
 
@@ -137,16 +140,11 @@
     const t = today();
     const todayList = mine.filter(x=> !x.pinned && x.date===t);
     const done = doneCount(todayList), total = todayList.length;
-    const pct = total ? Math.round(done/total*100) : 0;
 
-    // 담당자 헤더: 이름 · 오늘 완료 수 · 진행률 바 · 일정 가져오기
+    // 담당자 헤더: 이름 · 오늘 완료 수(작은 회색 글씨) · 일정 가져오기
     const head = document.createElement("header");
     head.className = "todo-panel-head";
-    head.innerHTML = `<h3>${owner}</h3>
-      <div class="tp-progress" title="오늘 업무 ${total}개 중 ${done}개 완료">
-        <div class="tp-progress-text">오늘 <b>${done}</b> / ${total} 완료</div>
-        <div class="tp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${owner} 오늘 진행률"><i style="width:${pct}%"></i></div>
-      </div>`;
+    head.innerHTML = `<h3>${owner}</h3><span class="tp-count" title="오늘 업무 ${total}개 중 ${done}개 완료">오늘 ${done}/${total} 완료</span>`;
     const imp = document.createElement("button");
     imp.type = "button"; imp.className = "todo-import-btn";
     imp.textContent = "일정 가져오기"; imp.title = "업무 일정에 등록된 일을 이 투두로 가져와요";
@@ -156,11 +154,6 @@
 
     const body = document.createElement("div");
     body.className = "todo-panel-body";
-    // 표 머리 (넓은 화면에서만)
-    const cols = document.createElement("div");
-    cols.className = "todo-cols";
-    cols.innerHTML = `<span></span><span>부서</span><span>업무</span><span>마감</span><span>진행</span><span></span>`;
-    body.appendChild(cols);
 
     // 📌 고정 업무
     const pinned = mine.filter(x=> x.pinned).sort(sortRows);
@@ -195,8 +188,9 @@
     sec.className = "todo-sec is-pinned" + (rows.length ? "" : " is-empty");
     const head = document.createElement("div");
     head.className = "todo-sec-head static";
-    head.innerHTML = `<b>📌 고정 업무</b>${rows.length ? `<span class="todo-sec-count">${doneCount(rows)}/${rows.length}</span>` : `<span class="todo-sec-empty">고정한 업무가 없어요</span>`}`;
-    const add = iconBtn(ICON.plus, "고정 업무 추가", ()=> addTodo({ pinned:true, owner }));
+    head.innerHTML = `<b>📌 고정 업무</b>`;
+    const pkey = `${owner}|pin`;
+    const add = iconBtn(ICON.plus, "고정 업무 추가", ()=> openAdder({ key:pkey, owner, date:today(), pinned:true }));
     add.classList.add("todo-pin-add");
     head.appendChild(add);
     sec.appendChild(head);
@@ -206,6 +200,7 @@
       rows.forEach(r=> list.appendChild(row(r)));
       sec.appendChild(list);
     }
+    if(adder && adder.key===pkey){ sec.classList.remove("is-empty"); sec.appendChild(addRow()); }
     return sec;
   }
 
@@ -219,7 +214,8 @@
     head.className = "todo-sec-head" + (open ? " open" : "");
     head.setAttribute("aria-expanded", String(open));
     const rel = d===addDays(t,-1) ? "어제" : d===addDays(t,1) ? "내일" : "";
-    head.innerHTML = `<span class="caret" aria-hidden="true">▸</span><b>${md(d)} (${WD[dow(d)]})</b>${d===t ? `<span class="todo-today">TODAY</span>` : rel ? `<span class="todo-rel">${rel}</span>` : ""}${rows.length ? `<span class="todo-sec-count">완료 ${doneCount(rows)}/${rows.length}</span>` : ""}`;
+    head.innerHTML = `<span class="caret" aria-hidden="true">▸</span><b>${md(d)} (${WD[dow(d)]})</b>`;
+    head.title = d===t ? "오늘" : rel || "";
     head.addEventListener("click", ()=>{
       if(d >= t){ closedDates.has(d) ? closedDates.delete(d) : closedDates.add(d); }
       else { openDates.has(d) ? openDates.delete(d) : openDates.add(d); }
@@ -231,11 +227,13 @@
     list.className = "todo-rows";
     rows.forEach(r=> list.appendChild(row(r)));
     sec.appendChild(list);
+    const key = `${owner}|${d}`;
+    if(adder && adder.key===key){ sec.appendChild(addRow()); return sec; }
     const add = document.createElement("button");
     add.type = "button"; add.className = "todo-add";
     add.innerHTML = `<span aria-hidden="true">+</span> 업무 추가`;
     add.title = `${md(d)}에 업무 추가`;
-    add.addEventListener("click", ()=> addTodo({ date:d, owner }));
+    add.addEventListener("click", ()=> openAdder({ key, owner, date:d, pinned:false }));
     sec.appendChild(add);
     return sec;
   }
@@ -254,7 +252,8 @@
     pin: '<svg viewBox="0 0 16 16"><path d="M5.5 2h5l-.8 4.2 2.3 2.3H4l2.3-2.3z"/><path d="M8 8.5V14"/></svg>',
     more: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg>',
     plus: '<svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>',
-    check: '<svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg>'
+    check: '<svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg>',
+    x: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'
   };
 
   function row(t){
@@ -277,8 +276,8 @@
     dept.type = "button";
     dept.className = "todo-dept" + (t.dept ? " dept-"+t.dept : " empty");
     dept.textContent = t.dept ? (DEPT_SHORT[t.dept]||t.dept) : "부서";
-    dept.title = t.dept ? `${BP.DEPT_LABEL[t.dept]||t.dept} · 클릭해서 변경` : "유관부서 선택";
-    dept.addEventListener("click", e=>{ e.stopPropagation(); openPop(dept, [["", "없음"], ...DEPT_ORDER.map(k=>[k, `${DEPT_SHORT[k]} · ${BP.DEPT_LABEL[k]}`])], t.dept||"", v=> patchTodo(t, { dept: v||null }).then(render)); });
+    dept.title = t.dept ? `${DEPT_NAME[t.dept]||t.dept} · 클릭해서 변경` : "유관부서 선택";
+    dept.addEventListener("click", e=>{ e.stopPropagation(); openPop(dept, [["", "없음"], ...DEPT_ORDER.map(k=>[k, deptOption(k)])], t.dept||"", v=> patchTodo(t, { dept: v||null }).then(render)); });
 
     // 제목 (긴 제목도 줄바꿈해서 다 보이게)
     const titleWrap = document.createElement("div");
@@ -310,7 +309,7 @@
     const st = document.createElement("button");
     st.type = "button";
     st.className = "todo-status s-"+t.status;
-    st.textContent = STATUS_LABEL[t.status]||"대기중";
+    st.innerHTML = `<i class="dot" aria-hidden="true"></i>${STATUS_LABEL[t.status]||"대기중"}`;
     st.title = "진행 상태 변경";
     st.addEventListener("click", e=>{ e.stopPropagation(); openPop(st, STATUS, t.status, v=> patchTodo(t, { status:v }).then(render)); });
 
@@ -340,6 +339,103 @@
     t._fresh = false;
     await patchTodo(t, { title: v });
   }
+
+  /* ---------- 한 줄 입력 행: 부서 | 업무 제목 | 마감일 | 진행 | 등록 ---------- */
+  // 담당자·업무 날짜는 입력 행이 놓인 담당자 영역과 날짜 섹션으로 자동 지정
+  let adder = null;   // { key, owner, date, pinned, title, dept, due, status }
+  function openAdder(ctx){
+    adder = Object.assign({ title:"", dept:"", due:"", status:"waiting" }, ctx);
+    if(ctx.date && ctx.date < today()) openDates.add(ctx.date);
+    if(!ctx.pinned) closedDates.delete(ctx.date);
+    render();
+    focusAdder();
+  }
+  function closeAdder(){ adder = null; render(); }
+  function focusAdder(){
+    const el = document.querySelector('.todo-addrow .todo-add-title');
+    if(el){ el.focus(); el.scrollIntoView({ block:"nearest" }); }
+  }
+  function addRow(){
+    const a = adder;
+    const el = document.createElement("div");
+    el.className = "todo-addrow";
+    el.setAttribute("role", "group");
+    el.setAttribute("aria-label", "새 업무 입력");
+
+    const mark = document.createElement("span");
+    mark.className = "todo-add-mark"; mark.setAttribute("aria-hidden", "true"); mark.innerHTML = ICON.plus;
+
+    const dept = document.createElement("select");
+    dept.className = "todo-add-dept" + (a.dept ? " dept-"+a.dept : " empty");
+    dept.title = "유관부서"; dept.setAttribute("aria-label", "유관부서");
+    dept.innerHTML = `<option value="">부서</option>` + DEPT_ORDER.map(k=>`<option value="${k}">${DEPT_SHORT[k]}</option>`).join("");
+    dept.value = a.dept;
+    dept.addEventListener("change", ()=>{ a.dept = dept.value; dept.className = "todo-add-dept" + (a.dept ? " dept-"+a.dept : " empty"); });
+
+    const title = document.createElement("input");
+    title.type = "text"; title.className = "todo-add-title";
+    title.placeholder = "업무 제목을 입력하고 Enter";
+    title.setAttribute("aria-label", "업무 제목");
+    title.dataset.todoField = "addtitle"; title.dataset.id = "__add";
+    title.value = a.title;
+    title.addEventListener("input", ()=>{ a.title = title.value; ok.disabled = !title.value.trim(); });
+
+    const due = document.createElement("button");
+    due.type = "button";
+    const paintDue = ()=>{ due.className = "todo-add-due" + (a.due ? "" : " empty"); due.textContent = a.due ? md(a.due) : "마감"; due.title = a.due ? `마감일 ${a.due} · 클릭해서 변경` : "마감일 선택 (미지정 가능)"; };
+    paintDue();
+    due.setAttribute("aria-label", "마감일");
+    due.addEventListener("click", e=>{ e.stopPropagation(); pickDate(due, a.due, v=>{ a.due = v||""; paintDue(); due.focus(); }, true); });
+
+    const st = document.createElement("select");
+    st.setAttribute("aria-label", "진행 상태"); st.title = "진행 상태";
+    st.innerHTML = STATUS.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
+    st.value = a.status;
+    const paintSt = ()=>{ st.className = "todo-add-status s-"+a.status; };
+    paintSt();
+    st.addEventListener("change", ()=>{ a.status = st.value; paintSt(); });
+
+    const icons = document.createElement("div");
+    icons.className = "todo-icons";
+    const ok = iconBtn(ICON.check, "등록 (Enter)", ()=> submitAdder());
+    ok.classList.add("todo-add-ok");
+    ok.disabled = !a.title.trim();
+    const cancel = iconBtn(ICON.x, "취소 (Esc)", ()=> closeAdder());
+    cancel.classList.add("todo-add-cancel");
+    icons.append(ok, cancel);
+
+    el.addEventListener("keydown", e=>{
+      if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeAdder(); return; }
+      if(e.key==="Enter" && e.target===title){
+        if(e.isComposing || e.keyCode===229) return;   // 한글 조합 중 Enter는 무시
+        e.preventDefault(); submitAdder();
+      }
+    });
+    el.append(mark, dept, title, due, st, icons);
+    return el;
+  }
+  let adderBusy = false;
+  async function submitAdder(){
+    const a = adder; if(!a || adderBusy) return;
+    const title = (a.title||"").trim();
+    if(!title){ BP.toast("업무 제목을 입력해 주세요"); focusAdder(); return; }
+    adderBusy = true;
+    // 등록 후 입력 행은 그대로: 제목 비우고 진행 상태는 대기중, 부서·마감일은 직전 값 유지
+    a.title = ""; const status = a.status; a.status = "waiting";
+    const inp = document.querySelector('.todo-addrow .todo-add-title'); if(inp) inp.value = "";
+    try{
+      await addTodo({ owner:a.owner, date:a.date, pinned:a.pinned }, { title, dept:a.dept||null, due:a.due||null, status });
+    } finally { adderBusy = false; }
+    if(adder===a) focusAdder();
+  }
+  // 입력 행 밖을 클릭했을 때 제목이 비어 있으면 입력 행을 닫음 (적던 내용이 있으면 유지)
+  // (클릭한 버튼의 동작이 먼저 실행되도록 닫기는 한 박자 늦게)
+  document.addEventListener("click", e=>{
+    if(!adder || adder.title.trim()) return;
+    if(e.target.closest(".todo-addrow, .todo-add, .todo-pin-add, #todo-pop")) return;
+    const a = adder;
+    setTimeout(()=>{ if(adder===a && !a.title.trim()){ adder = null; render(); } }, 0);
+  }, true);
 
   async function addTodo(ctx, extra){
     const t = today();
