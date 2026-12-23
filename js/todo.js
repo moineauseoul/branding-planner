@@ -37,7 +37,17 @@
   function addDays(s, n){ const d = new Date(s+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
   function dow(s){ return new Date(s+"T00:00:00Z").getUTCDay(); }
   function md(s){ return s ? `${+s.slice(5,7)}.${s.slice(8,10)}` : ""; }
-  function weekRange(){ const t = today(); const start = addDays(t, -dow(t)); return [start, addDays(start, 6)]; }
+  // 주간: 이번 주 월요일 ~ 일요일 (한국 시간 기준)
+  function weekRange(){ const t = today(); const start = addDays(t, -((dow(t)+6)%7)); return [start, addDays(start, 6)]; }
+  // 날짜 지정: 하루 또는 기간 (조회 조건만 저장 — 업무 데이터는 건드리지 않음)
+  let custom = (()=>{ const v = String(load("bp_todo_custom", "")); const m = v.match(/^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/); return m ? { from:m[1], to:m[2] } : null; })();
+  function setCustom(from, to){
+    if(to < from) [from, to] = [to, from];
+    custom = { from, to }; range = "custom";
+    save("bp_todo_custom", `${from}~${to}`); save("bp_todo_range", range);
+    render();
+  }
+  function daysBetween(a, b){ const out = []; for(let d = a; d <= b && out.length < 93; d = addDays(d, 1)) out.push(d); return out; }
 
   /* ---------- 저장 상태 표시 ---------- */
   let pending = 0, saveTimer = null;
@@ -107,6 +117,7 @@
     const t = today();
     if(range==="today") return `${+t.slice(5,7)}월 ${+t.slice(8,10)}일 (${WD[dow(t)]})`;
     if(range==="week"){ const [s, e] = weekRange(); return `${md(s)} (${WD[dow(s)]}) – ${md(e)} (${WD[dow(e)]})`; }
+    if(range==="custom" && custom){ const { from:s, to:e } = custom; return s===e ? `${md(s)} (${WD[dow(s)]})` : `${md(s)} (${WD[dow(s)]}) – ${md(e)} (${WD[dow(e)]})`; }
     return "전체 날짜";
   }
 
@@ -160,7 +171,12 @@
     let dates = [...new Set(list.filter(x=>!x.pinned).map(x=>x.date))];
     if(!dates.includes(t)) dates.push(t);
     const [ws, we] = weekRange();
-    dates = dates.filter(d=> range==="all" ? true : range==="today" ? d===t : (d>=ws && d<=we));
+    if(range==="custom" && custom){
+      // 지정한 날짜·기간은 업무가 없는 날도 박스를 보여줘서 미리 추가할 수 있게
+      dates = daysBetween(custom.from, custom.to);
+    } else {
+      dates = dates.filter(d=> range==="all" ? true : range==="today" ? d===t : (d>=ws && d<=we));
+    }
     return dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
   }
   function olderButton(list, dates){
@@ -214,7 +230,9 @@
 
   function dateSection(d, rows, owner, pinned){
     const t = today();
-    const open = d >= t ? !closedDates.has(d) : openDates.has(d);
+    // 오늘·미래, 그리고 '날짜 지정'으로 직접 고른 날짜는 기본으로 펼침 / 그 외 지난 날짜는 접힘
+    const openByDefault = d >= t || range==="custom";
+    const open = openByDefault ? !closedDates.has(d) : openDates.has(d);
     const sec = document.createElement("div");
     sec.className = "todo-sec todo-day" + (d===t ? " is-today" : "") + (d < t ? " is-past" : "") + (open ? "" : " is-closed");
     sec.dataset.date = d;
@@ -227,7 +245,7 @@
     head.innerHTML = `<span class="caret" aria-hidden="true">▸</span><b>${md(d)} (${WD[dow(d)]})</b>`;
     head.title = rel;
     head.addEventListener("click", ()=>{
-      if(d >= t){ closedDates.has(d) ? closedDates.delete(d) : closedDates.add(d); }
+      if(openByDefault){ closedDates.has(d) ? closedDates.delete(d) : closedDates.add(d); }
       else { openDates.has(d) ? openDates.delete(d) : openDates.add(d); }
       render();
     });
@@ -684,7 +702,62 @@
 
   /* ---------- 툴바 ---------- */
   document.querySelectorAll(".todo-layout-btn").forEach(b=> b.addEventListener("click", ()=>{ layout = b.dataset.layout; save("bp_todo_layout2", layout); render(); }));
-  document.querySelectorAll(".todo-range-btn").forEach(b=> b.addEventListener("click", ()=>{ range = b.dataset.range; save("bp_todo_range", range); render(); }));
+  document.querySelectorAll(".todo-range-btn").forEach(b=> b.addEventListener("click", ()=>{
+    if(b.dataset.range==="custom"){
+      if(!custom){ const t = today(); custom = { from:t, to:t }; save("bp_todo_custom", `${t}~${t}`); }
+      range = "custom"; save("bp_todo_range", range); render();
+      openCalendar(document.querySelector('.todo-range-btn[data-range="custom"]'));
+      return;
+    }
+    range = b.dataset.range; save("bp_todo_range", range); render();
+  }));
+  const rl = $("todo-range-label");
+  if(rl) rl.addEventListener("click", ()=>{ if(range==="custom") openCalendar(rl); });
+
+  /* ---------- 날짜 지정 달력: 첫 클릭 = 하루 조회(바로 반영), 두 번째 클릭 = 기간 끝(바로 반영 후 닫힘) ---------- */
+  function openCalendar(anchor){
+    closePop();
+    const t = today();
+    let view = (custom ? custom.from : t).slice(0,7);       // YYYY-MM
+    let picking = false;                                     // 시작일을 고른 뒤 종료일을 기다리는 중
+    const box = document.createElement("div");
+    box.className = "todo-cal";
+    const draw = ()=>{
+      const [y, m] = view.split("-").map(Number);
+      const first = `${view}-01`;
+      const lead = (dow(first)+6)%7;                         // 월요일 시작
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const sel = custom || { from:"", to:"" };
+      let cells = "";
+      for(let i=0;i<lead;i++) cells += `<span></span>`;
+      for(let dd=1; dd<=last; dd++){
+        const d = `${view}-${String(dd).padStart(2,"0")}`;
+        const cls = ["todo-cal-day"];
+        if(d===t) cls.push("is-today");
+        if(sel.from && d>=sel.from && d<=sel.to) cls.push("in");
+        if(d===sel.from) cls.push("from");
+        if(d===sel.to) cls.push("to");
+        const w = dow(d); if(w===0) cls.push("sun"); if(w===6) cls.push("sat");
+        cells += `<button type="button" class="${cls.join(" ")}" data-d="${d}">${dd}</button>`;
+      }
+      box.innerHTML = `<div class="todo-cal-head"><button type="button" class="todo-cal-nav" data-nav="-1" aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" class="todo-cal-nav" data-nav="1" aria-label="다음 달">›</button></div>
+        <div class="todo-cal-grid todo-cal-wd">${["월","화","수","목","금","토","일"].map(w=>`<span>${w}</span>`).join("")}</div>
+        <div class="todo-cal-grid">${cells}</div>
+        <div class="todo-cal-hint">${picking ? "종료일을 선택하세요 · 하루만 보려면 같은 날짜를 한 번 더" : "날짜를 누르면 바로 조회돼요 · 기간은 시작일 → 종료일 순서로"}</div>`;
+    };
+    box.addEventListener("click", e=>{
+      e.stopPropagation();
+      const nav = e.target.closest("[data-nav]");
+      if(nav){ const [y, m] = view.split("-").map(Number); const dt = new Date(Date.UTC(y, m-1+Number(nav.dataset.nav), 1)); view = dt.toISOString().slice(0,7); draw(); return; }
+      const day = e.target.closest("[data-d]"); if(!day) return;
+      const d = day.dataset.d;
+      if(!picking){ picking = true; setCustom(d, d); draw(); }
+      else { picking = false; setCustom(custom.from, d); closePop(); }
+    });
+    draw();
+    pop.appendChild(box);
+    placePop(anchor); armClose();
+  }
 
   /* ---------- 시작 ---------- */
   let lastDay = today();

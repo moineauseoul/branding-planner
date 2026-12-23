@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fwntfkwdtftthnzqzonq.supabase.co" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=20261223e">
-<link rel="stylesheet" href="css/todo.css?v=20261223e">
+<link rel="stylesheet" href="css/style.css?v=20261223f">
+<link rel="stylesheet" href="css/todo.css?v=20261223f">
 </head>
 <body>
 <div class="planner-shell">
@@ -136,8 +136,9 @@
     <div class="todo-toolbar">
       <div class="todo-range" role="group" aria-label="기간">
         <button type="button" class="todo-range-btn" data-range="today">오늘</button>
-        <button type="button" class="todo-range-btn" data-range="week">이번 주</button>
+        <button type="button" class="todo-range-btn" data-range="week" title="이번 주 월요일 ~ 일요일">주간</button>
         <button type="button" class="todo-range-btn" data-range="all">전체</button>
+        <button type="button" class="todo-range-btn" data-range="custom" title="날짜 하루 또는 기간을 직접 선택">날짜 지정</button>
       </div>
       <span class="todo-range-label" id="todo-range-label"></span>
       <span class="todo-save" id="todo-save" aria-live="polite"></span>
@@ -386,7 +387,7 @@
 
 <div class="bp-toast" id="bp-toast" role="status" aria-live="polite"><span id="bp-toast-msg"></span><button type="button" id="bp-toast-action" hidden></button></div>
 
-<script src="js/app.js?v=20261223e"></script>
-<script src="js/todo.js?v=20261223e"></script>
+<script src="js/app.js?v=20261223f"></script>
+<script src="js/todo.js?v=20261223f"></script>
 </body>
 </html>

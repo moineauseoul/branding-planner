@@ -176,6 +176,27 @@
 .todo-pop-date{width:150px;padding:6px 8px;font-size:12.5px}
 .todo-pop-ok{padding:6px 10px;border:0;border-radius:7px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
 
+/* 날짜 지정 달력 (팝업 안에서만 보임) */
+.todo-cal{width:236px;padding:6px 6px 4px}
+.todo-cal-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 6px}
+.todo-cal-head b{font-size:13px;font-weight:700;color:#292929}
+.todo-cal-nav{width:26px;height:26px;border:0;border-radius:5px;background:none;color:#888;font-size:16px;line-height:1;cursor:pointer}
+.todo-cal-nav:hover{background:#f3f3f3;color:#292929}
+.todo-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.todo-cal-wd span{text-align:center;font-size:11px;color:#9a9a9a;padding:2px 0 4px}
+.todo-cal-day{height:30px;border:0;background:none;font:inherit;font-size:12.5px;color:#292929;cursor:pointer;border-radius:0;font-variant-numeric:tabular-nums}
+.todo-cal-day:hover{background:#f1f1f1;border-radius:5px}
+.todo-cal-day.sun{color:#c0504d}
+.todo-cal-day.sat{color:#4a78a8}
+.todo-cal-day.is-today{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.todo-cal-day.in{background:#eef1f4}
+.todo-cal-day.from{border-top-left-radius:5px;border-bottom-left-radius:5px}
+.todo-cal-day.to{border-top-right-radius:5px;border-bottom-right-radius:5px}
+.todo-cal-day.from,.todo-cal-day.to{background:#292929;color:#fff}
+.todo-cal-hint{margin-top:6px;padding:6px 2px 2px;border-top:1px solid #eee;font-size:11px;line-height:1.45;color:#9a9a9a}
+.todo-range-label{cursor:default}
+.todo-toolbar:has(.todo-range-btn[data-range="custom"].active) .todo-range-label{cursor:pointer;text-decoration:underline;text-decoration-color:#d0d0d0;text-underline-offset:4px}
+
 /* 가져오기 */
 .import-box{max-width:640px}
 .import-tools{display:flex;gap:10px;align-items:center;margin-bottom:10px}
