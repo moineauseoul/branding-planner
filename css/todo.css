@@ -252,3 +252,6 @@
 .todo-add-dept.dept-plan{background:var(--part-plan-bg);color:var(--part-plan)}
 .todo-add-dept.dept-global{background:var(--part-etc-bg);color:#8a8a8a}
 .todo-add-dept.dept-cs{background:var(--part-etc-bg);color:#8a8a8a}
+
+/* 오늘 박스는 테두리만 살짝 진하게 (배지 없이) */
+.todo-day.is-today{border-color:#c4c4c4}

@@ -21,7 +21,7 @@
   const esc = BP.escapeHtml;
   let todos = [];
   let loaded = false, started = false;
-  let range = load("bp_todo_range", "all");
+  let range = "week";   // 투두에 처음 들어오면 항상 주간부터 (오늘·전체·날짜 지정은 누를 때만)
   let layout = load("bp_todo_layout2", "row");   // 기본: 수진 | 지민 | 유나 가로 3열
   const openDates = new Set();      // 사용자가 펼친 지난 날짜
   const closedDates = new Set();    // 사용자가 접은 오늘/미래 날짜
@@ -44,7 +44,7 @@
   function setCustom(from, to){
     if(to < from) [from, to] = [to, from];
     custom = { from, to }; range = "custom";
-    save("bp_todo_custom", `${from}~${to}`); save("bp_todo_range", range);
+    save("bp_todo_custom", `${from}~${to}`);
     render();
   }
   function daysBetween(a, b){ const out = []; for(let d = a; d <= b && out.length < 93; d = addDays(d, 1)) out.push(d); return out; }
@@ -190,8 +190,11 @@
     if(range==="custom" && custom){
       // 지정한 날짜·기간은 업무가 없는 날도 박스를 보여줘서 미리 추가할 수 있게
       dates = daysBetween(custom.from, custom.to);
+    } else if(range==="week"){
+      // 주간: 월~일 7일을 업무가 없는 날도 모두 보여줘서 내일 이후 할 일을 미리 적을 수 있게 · 월→일 순서
+      return daysBetween(ws, we);
     } else {
-      dates = dates.filter(d=> range==="all" ? true : range==="today" ? d===t : (d>=ws && d<=we));
+      dates = dates.filter(d=> range==="all" ? true : d===t);
     }
     return dates.sort((a,b)=> b.localeCompare(a));     // 최신 날짜가 위
   }
@@ -202,7 +205,7 @@
     const more = document.createElement("button");
     more.type = "button"; more.className = "todo-older";
     more.textContent = `다른 날짜 업무 ${older}개 · 전체 보기`;
-    more.addEventListener("click", ()=>{ range = "all"; save("bp_todo_range", range); render(); });
+    more.addEventListener("click", ()=>{ range = "all"; render(); });
     return more;
   }
   // 날짜 기준 정렬 그리드: [헤더 3칸] 다음에 날짜마다 [수진 | 지민 | 유나] 박스 한 행
@@ -721,11 +724,11 @@
   document.querySelectorAll(".todo-range-btn").forEach(b=> b.addEventListener("click", ()=>{
     if(b.dataset.range==="custom"){
       if(!custom){ const t = today(); custom = { from:t, to:t }; save("bp_todo_custom", `${t}~${t}`); }
-      range = "custom"; save("bp_todo_range", range); render();
+      range = "custom"; render();
       openCalendar(document.querySelector('.todo-range-btn[data-range="custom"]'));
       return;
     }
-    range = b.dataset.range; save("bp_todo_range", range); render();
+    range = b.dataset.range; render(); if(range==="week") scrollToToday();
   }));
   const rl = $("todo-range-label");
   if(rl) rl.addEventListener("click", ()=>{ if(range==="custom") openCalendar(rl); });
@@ -782,6 +785,7 @@
     started = true;
     if(!(await loadAll())){ started = false; return; }
     render();
+    scrollToToday();
     subscribe();
     // 날짜가 바뀌면(자정) 오늘 섹션 갱신
     setInterval(()=>{ const t = today(); if(t!==lastDay){ lastDay = t; render(); } }, 60000);
@@ -789,8 +793,19 @@
   }
   BP.onReady(start);
   document.body.dataset.tab = (document.querySelector(".tab-btn.active")||{dataset:{}}).dataset.tab || "work";
+  // 오늘 박스가 화면 위쪽에 오도록 스크롤 (주간 보기에서 지난 날짜가 위에 있을 때)
+  function scrollToToday(){
+    requestAnimationFrame(()=>{
+      const box = document.querySelector("#todo-board .todo-day.is-today");
+      if(!box || document.body.dataset.tab!=="todo") return;
+      const top = box.getBoundingClientRect().top + window.scrollY;
+      const head = document.querySelector("#todo-board .todo-panel-head");
+      const headH = head ? head.getBoundingClientRect().height + 14 : 0;
+      if(range==="week" && box.getBoundingClientRect().top > window.innerHeight * 0.45) window.scrollTo({ top: Math.max(0, top - headH - 70), behavior:"smooth" });
+    });
+  }
   document.addEventListener("bp:tab", e=>{
     document.body.dataset.tab = e.detail;
-    if(e.detail==="todo"){ if(!started) BP.onReady(start); render(); }
+    if(e.detail==="todo"){ if(!started) BP.onReady(start); render(); scrollToToday(); }
   });
 })();
