@@ -10,7 +10,7 @@
   const STATUS = [["waiting","대기중"],["progress","진행중"],["done","완료"]];
   const STATUS_LABEL = Object.fromEntries(STATUS);
   // 투두에서 고를 수 있는 유관부서 (MD는 목록에서 빠졌지만, 기존에 MD로 저장된 업무는 그대로 MD로 보여요)
-  const DEPT_SHORT = { etc:"BR", mkt:"MKT", online:"ONLINE", offline:"OFFLINE", md:"MD", plan:"PLAN", global:"GLB", cs:"CS" };
+  const DEPT_SHORT = { etc:"BR", mkt:"MKT", online:"ONLINE", offline:"OFFLINE", md:"MD", plan:"DESIGN", global:"GLB", cs:"CS" };
   const DEPT_NAME  = { etc:"브랜딩", mkt:"마케팅", online:"온라인", offline:"오프라인", md:"온라인 MD (이전 항목)", plan:"상품기획", global:"글로벌", cs:"CS" };
   const DEPT_ORDER = ["etc","mkt","online","offline","plan","global","cs"];
   const deptOption = k => (k==="online"||k==="offline"||DEPT_SHORT[k]===DEPT_NAME[k]) ? DEPT_SHORT[k] : `${DEPT_SHORT[k]} · ${DEPT_NAME[k]}`;
