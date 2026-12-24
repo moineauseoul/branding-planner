@@ -677,9 +677,22 @@
       btn.classList.add("active");
       document.getElementById("tab-"+btn.dataset.tab).classList.add("active");
       if(btn.dataset.tab==="work" && workMode==="calendar") renderCalendar();
+      // 지금 보는 탭을 주소(#todo 등)와 브라우저에 기억 → 새로고침해도 같은 탭으로
+      try{ history.replaceState(null, "", btn.dataset.tab==="work" ? location.pathname + location.search : "#"+btn.dataset.tab); }catch(e){}
+      try{ localStorage.setItem("bp_tab", btn.dataset.tab); }catch(e){}
       document.dispatchEvent(new CustomEvent("bp:tab", { detail: btn.dataset.tab }));
     });
   });
+  // 새로고침 · 처음 열 때: 주소의 #탭 → 없으면 마지막으로 보던 탭 (모든 탭 스크립트가 준비된 뒤 실행)
+  function restoreTab(){
+    let want = (location.hash||"").replace(/^#/, "");
+    if(!want){ try{ want = localStorage.getItem("bp_tab") || ""; }catch(e){} }
+    const btn = want && document.querySelector(`.tab-btn[data-tab="${CSS.escape(want)}"]`);
+    if(btn && !btn.classList.contains("active")) btn.click();
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", restoreTab);
+  else setTimeout(restoreTab, 0);
+  window.addEventListener("hashchange", ()=>{ const b = document.querySelector(`.tab-btn[data-tab="${CSS.escape((location.hash||"").replace(/^#/, ""))}"]`); if(b && !b.classList.contains("active")) b.click(); });
 
   /* ---------------- MODAL HELPERS ---------------- */
   function openModal(id){ document.getElementById(id).classList.add("open"); }
