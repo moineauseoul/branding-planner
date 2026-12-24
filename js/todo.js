@@ -89,8 +89,24 @@
     todos = t.data || [];
     loaded = true;
     purgeTrash();
+    carryOver();
     return true;
   }
+  /* 자동 이월: 마감일이 있는데 그 날 완료하지 못한 업무(일정 가져오기 포함)는 오늘 날짜로 옮김
+     - 완료된 업무, 마감일이 없는 업무, 📌 중요 업무, 휴지통 업무는 그대로
+     - 여러 명이 동시에 열어도 결과가 같도록 '오늘'로만 옮김 (한국 시간 기준) */
+  let carryDay = null;
+  function carryOver(){
+    const t = today();
+    carryDay = t;
+    const late = todos.filter(x=> !x.deleted_at && !x.pinned && x.due && x.status!=="done" && x.date && x.date < t);
+    if(!late.length) return;
+    late.forEach(x=>{ x.date = t; });
+    saving(sb().from("todos").update({ date:t }).in("id", late.map(x=>x.id)));
+    BP.toast(`완료하지 못한 업무 ${late.length}개를 오늘(${md(t)})로 옮겼어요`);
+  }
+  // 페이지를 켜 둔 채 날짜가 바뀌면(자정) 한 번 더 이월
+  setInterval(()=>{ if(loaded && carryDay && today()!==carryDay){ carryOver(); render(); } }, 60000);
   function purgeTrash(){
     const limit = Date.now() - TRASH_DAYS*86400000;
     const old = todos.filter(x=> x.deleted_at && Date.parse(x.deleted_at) < limit);
@@ -769,7 +785,7 @@
     subscribe();
     // 날짜가 바뀌면(자정) 오늘 섹션 갱신
     setInterval(()=>{ const t = today(); if(t!==lastDay){ lastDay = t; render(); } }, 60000);
-    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ const t = today(); if(t!==lastDay){ lastDay = t; render(); } } });
+    document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ if(carryDay && today()!==carryDay) carryOver(); const t = today(); if(t!==lastDay){ lastDay = t; render(); } } });
   }
   BP.onReady(start);
   document.body.dataset.tab = (document.querySelector(".tab-btn.active")||{dataset:{}}).dataset.tab || "work";
