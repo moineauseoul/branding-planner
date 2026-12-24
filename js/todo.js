@@ -10,10 +10,11 @@
   const STATUS = [["waiting","대기중"],["progress","진행중"],["done","완료"]];
   const STATUS_LABEL = Object.fromEntries(STATUS);
   // 투두에서 고를 수 있는 유관부서 (MD는 목록에서 빠졌지만, 기존에 MD로 저장된 업무는 그대로 MD로 보여요)
-  const DEPT_SHORT = { etc:"BR", mkt:"MKT", online:"ONLINE", offline:"OFFLINE", md:"MD", plan:"DESIGN", global:"GLB", cs:"CS" };
-  const DEPT_NAME  = { etc:"브랜딩", mkt:"마케팅", online:"온라인", offline:"오프라인", md:"온라인 MD (이전 항목)", plan:"상품기획", global:"글로벌", cs:"CS" };
-  const DEPT_ORDER = ["etc","mkt","online","offline","plan","global","cs"];
-  const deptOption = k => (k==="online"||k==="offline"||DEPT_SHORT[k]===DEPT_NAME[k]) ? DEPT_SHORT[k] : `${DEPT_SHORT[k]} · ${DEPT_NAME[k]}`;
+  // ON = 캘린더의 '온라인 MD'(md)와 같은 부서 · 잠깐 쓰였던 online 값도 ON으로 표시
+  const DEPT_SHORT = { etc:"BR", mkt:"MKT", md:"ON", online:"ON", offline:"OFF", plan:"DESIGN", global:"GLB", cs:"CS" };
+  const DEPT_NAME  = { etc:"브랜딩", mkt:"마케팅", md:"온라인 MD", online:"온라인 MD", offline:"오프라인 MD", plan:"상품기획", global:"글로벌", cs:"CS" };
+  const DEPT_ORDER = ["etc","mkt","md","offline","plan","global","cs"];
+  const deptOption = k => DEPT_SHORT[k]===DEPT_NAME[k] ? DEPT_SHORT[k] : `${DEPT_SHORT[k]} · ${DEPT_NAME[k]}`;
   const WD = ["일","월","화","수","목","금","토"];
   const TRASH_DAYS = 7;
 
@@ -375,7 +376,7 @@
     dept.className = "todo-dept" + (t.dept ? " dept-"+t.dept : " empty");
     dept.textContent = t.dept ? (DEPT_SHORT[t.dept]||t.dept) : "부서";
     dept.title = t.dept ? `${DEPT_NAME[t.dept]||t.dept} · 클릭해서 변경` : "유관부서 선택";
-    dept.addEventListener("click", e=>{ e.stopPropagation(); openPop(dept, [["", "없음"], ...DEPT_ORDER.map(k=>[k, deptOption(k)])], t.dept||"", v=> patchTodo(t, { dept: v||null }).then(render)); });
+    dept.addEventListener("click", e=>{ e.stopPropagation(); openPop(dept, [["", "없음"], ...DEPT_ORDER.map(k=>[k, deptOption(k)])], t.dept==="online" ? "md" : (t.dept||""), v=> patchTodo(t, { dept: v||null }).then(render)); });
 
     // 제목 (긴 제목도 줄바꿈해서 다 보이게)
     const titleWrap = document.createElement("div");

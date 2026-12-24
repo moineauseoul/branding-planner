@@ -247,7 +247,7 @@
 .todo-add-dept:not(.empty){justify-self:start;width:auto;height:22px;padding:0 7px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.02em}
 .todo-add-dept.dept-etc{background:var(--part-brand-bg);color:var(--part-brand)}
 .todo-add-dept.dept-mkt{background:var(--part-mkt-bg);color:var(--part-mkt)}
-.todo-add-dept.dept-online{background:var(--part-online-bg);color:var(--part-online)}
+.todo-add-dept.dept-online,.todo-add-dept.dept-md{background:var(--part-online-bg);color:var(--part-online)}
 .todo-add-dept.dept-offline{background:var(--part-offline-bg);color:var(--part-offline)}
 .todo-add-dept.dept-plan{background:var(--part-plan-bg);color:var(--part-plan)}
 .todo-add-dept.dept-global{background:var(--part-etc-bg);color:#8a8a8a}

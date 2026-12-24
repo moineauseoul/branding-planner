@@ -7,7 +7,7 @@
   let publicPlanner;
   let plannerReady = false;
 
-  const DEPT_LABEL = { md:"온라인 MD", online:"ONLINE", offline:"오프라인 MD", mkt:"마케팅", plan:"상품기획", global:"글로벌", etc:"브랜딩", cs:"CS" };
+  const DEPT_LABEL = { md:"온라인 MD", online:"온라인 MD", offline:"오프라인 MD", mkt:"마케팅", plan:"상품기획", global:"글로벌", etc:"브랜딩", cs:"CS" };
   const PRIORITY_LABEL = { high:"높음", mid:"보통", low:"낮음" };
   const STATUS_LABEL = { waiting:"대기중", progress:"진행중", done:"완료" };
   const TEAM = ["수진","지민","유나"];
@@ -24,7 +24,7 @@
     return { id:s.id, title:s.title, content:s.content||"", start_date:s.startDate, end_date:s.endDate, color:s.color, category:s.category||null, share_cc:!!s.shareCc };
   }
   function requestRowToObj(row){
-    return { id:row.id, dept:row.dept, requester:row.requester||"", title:row.title, content:row.content||"",
+    return { id:row.id, dept:(row.dept==="online" ? "md" : row.dept), requester:row.requester||"", title:row.title, content:row.content||"",
              links: row.links||[], due: row.due||"", assignee: row.assignee||"",
              assignees: Array.isArray(row.assignees) ? row.assignees : [],
              startDate: row.start_date||"", doneAt: row.done_at||"",
@@ -32,7 +32,7 @@
              createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now() };
   }
   function requestObjToRow(r){
-    return { id:r.id, dept:r.dept, requester:r.requester||"", title:r.title, content:r.content||"",
+    return { id:r.id, dept:(r.dept==="online" ? "md" : r.dept), requester:r.requester||"", title:r.title, content:r.content||"",
              links: r.links||[], due: r.due ? r.due : null, assignee: r.assignee||"",
              assignees: r.assignees||[], start_date: r.startDate ? r.startDate : null,
              done_at: r.doneAt ? r.doneAt : null,
